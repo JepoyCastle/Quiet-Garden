@@ -1,0 +1,60 @@
+.welcome {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom));
+  background: rgb(36 56 43 / 0.42);
+}
+
+.welcome__card {
+  position: relative;
+  width: min(34rem, 100%);
+  padding: 1.6rem 1.5rem 1.35rem;
+  color: var(--color-pine);
+  outline: none;
+}
+
+.welcome__card > :not(.pointer-events-none) {
+  position: relative;
+}
+
+.welcome__kicker {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-hand);
+  font-size: 1.05rem;
+  color: var(--color-soil);
+}
+
+.welcome__card h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+
+.welcome__card p {
+  margin: 0 0 0.8rem;
+  line-height: 1.45;
+}
+
+.welcome__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1rem;
+  margin-top: 0.4rem;
+}
+
+.garden-empty {
+  position: absolute;
+  z-index: 15;
+  left: 50%;
+  bottom: calc(var(--bar-space) + 18px);
+  width: min(22rem, calc(100% - 32px));
+  transform: translateX(-50%);
+  padding: 0.7rem 1rem;
+  text-align: center;
+  pointer-events: none;
+}

@@ -6,12 +6,20 @@ import { NoteField } from './NoteField.tsx'
 interface TagNoteProps {
   note: string
   editable: boolean
+  emptyLabel?: string
+  editLabel?: string
   /** Resolves false if it could not be saved. */
   onSave: (note: string) => Promise<boolean>
 }
 
 /** The handwritten line on a tag. Its owner can rewrite it in place. */
-export function TagNote({ note, editable, onSave }: TagNoteProps) {
+export function TagNote({
+  note,
+  editable,
+  onSave,
+  emptyLabel = 'No note on this tag.',
+  editLabel = 'Edit note',
+}: TagNoteProps) {
   // The draft is its own state, so a garden refresh cannot overwrite what is being typed.
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -48,7 +56,13 @@ export function TagNote({ note, editable, onSave }: TagNoteProps) {
   if (draft !== null) {
     return (
       <form onSubmit={save} onKeyDown={cancelOnEscape} className="text-left">
-        <NoteField label="Your note" value={draft} onChange={setDraft} inputRef={inputRef} readOnly={saving} />
+        <NoteField
+          label="Your message for Jepoy"
+          value={draft}
+          onChange={setDraft}
+          inputRef={inputRef}
+          readOnly={saving}
+        />
         <div className="mt-3 flex items-center gap-4">
           <button type="submit" className="cut cut-press cut-moss min-h-11 px-4 font-bold">
             Save note
@@ -66,11 +80,11 @@ export function TagNote({ note, editable, onSave }: TagNoteProps) {
       {note ? (
         <p className="written-note">{note}</p>
       ) : (
-        <p className="text-soil-deep">No note on this tag.</p>
+        <p className="text-soil-deep">{emptyLabel}</p>
       )}
       {editable && (
         <button ref={editButtonRef} type="button" className="quiet-button" onClick={startEditing}>
-          Edit note
+          {editLabel}
         </button>
       )}
     </>

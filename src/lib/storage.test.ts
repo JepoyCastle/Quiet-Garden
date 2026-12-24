@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { describeGrowth, describeTimeAgo, getMood, waterPlant } from './gardenRules.ts'
-import { nextFreeSlot, SCENE_SLOTS, slotKey } from './slots.ts'
+import { describeGrowth, describeTimeAgo, waterPlant } from './gardenRules.ts'
+import { nextFreeSlot, slotKey } from './slots.ts'
 import { changeBetween } from './storage.ts'
 import { ZONE_IDS } from './types.ts'
 import type { Plant, Slot } from './types.ts'
@@ -13,8 +13,8 @@ let saved: Map<string, string>
 /** Loads the module afresh, the way reloading the page would. */
 async function openGarden() {
   vi.resetModules()
-  const { createGardenStorage, SpotTakenError } = await import('./storage.ts')
-  return { storage: createGardenStorage(), SpotTakenError }
+  const { LocalGardenStorage, SpotTakenError } = await import('./storage.ts')
+  return { storage: new LocalGardenStorage(), SpotTakenError }
 }
 
 function fakeLocalStorage(overrides: Partial<Storage> = {}) {
@@ -69,45 +69,32 @@ afterEach(() => {
 })
 
 describe('the first visit', () => {
-  it('finds 5 sample plants on the lawn and one in every other zone, each in its own slot', async () => {
+  it('opens an empty garden under a clear sky', async () => {
     const { storage } = await openGarden()
     const { plants, weather } = await storage.load(NOW)
-
-    const perZone = ZONE_IDS.map((id) => plants.filter((plant) => plant.zoneId === id).length)
-    expect(perZone).toEqual([5, 1, 1, 1, 1])
-    expect(new Set(plants.map((plant) => plant.id)).size).toBe(plants.length)
-    expect(new Set(plants.map(slotKey)).size).toBe(plants.length)
-    for (const { zoneId, slotIndex } of plants) expect(slotIndex).toBeLessThan(SCENE_SLOTS[zoneId])
-
+    expect(plants).toEqual([])
     expect(weather).toEqual({ raining: false, lastSoakAt: null })
   })
 
-  it('shows at least one dormant and one fresh plant', async () => {
-    const { storage } = await openGarden()
-    const { plants } = await storage.load(NOW)
-    const moods = plants.map((plant) => getMood(plant, NOW, false))
-    expect(moods).toContain('dormant')
-    expect(moods).toContain('fresh')
-  })
-
-  it('tells a believable history for every sample', async () => {
-    const { storage } = await openGarden()
-    const { plants } = await storage.load(NOW)
-    for (const plant of plants) {
-      expect(plant.ownerName).not.toBe('')
-      expect(plant.plantedAt).toBeLessThan(NOW)
-      expect(plant.lastWateredAt).toBeGreaterThanOrEqual(plant.plantedAt)
-      expect(plant.lastWateredAt).toBeLessThanOrEqual(NOW)
-      if (plant.stage > 0) expect(plant.lastGrewAt).toBeGreaterThanOrEqual(plant.plantedAt)
-    }
+  it('clears leftover sample plants from an older garden', async () => {
+    saved.set(
+      PLANTS_KEY,
+      JSON.stringify([
+        makePlant({ id: 'sample-1-abc', ownerKey: 'friend-june', ownerName: 'Grandma June' }),
+        makePlant({ id: 'mine', slotIndex: 3 }),
+      ]),
+    )
+    const { plants } = await (await openGarden()).storage.load(NOW)
+    expect(plants).toEqual([makePlant({ id: 'mine', slotIndex: 3 })])
   })
 })
 
 describe('coming back', () => {
-  it('does not plant the samples again', async () => {
+  it('keeps an empty garden empty', async () => {
     const first = await (await openGarden()).storage.load(NOW)
     const again = await (await openGarden()).storage.load(NOW + 1_000_000)
     expect(again).toEqual(first)
+    expect(first.plants).toEqual([])
   })
 
   it('leaves an emptied garden empty', async () => {
@@ -127,6 +114,18 @@ describe('coming back', () => {
     const later = await (await openGarden()).storage.load(NOW)
     expect(later.plants).toEqual([...plants, mine])
     expect(later.weather).toEqual({ raining: true, lastSoakAt: NOW })
+  })
+
+  it('lets a visitor take their plant out of the garden', async () => {
+    const { storage } = await openGarden()
+    const mine = makePlant()
+    const theirs = makePlant({ id: 'theirs', slotIndex: 1, ownerKey: 'you', ownerName: 'Theo' })
+    await storage.addPlant(mine)
+    await storage.addPlant(theirs)
+    await storage.removePlant(mine.id)
+
+    const later = await (await openGarden()).storage.load(NOW)
+    expect(later.plants).toEqual([theirs])
   })
 })
 
@@ -176,13 +175,12 @@ describe('a garden saved before there were zones', () => {
     expect(savedPlants()).toEqual([mine])
   })
 
-  it('starts over with the samples, not with the old garden', async () => {
+  it('starts over empty, not with the old garden', async () => {
     const storage = await openOldGarden([oldRow('spot-03')])
     await storage.load(NOW)
     await storage.reset(NOW)
     const { plants } = await (await openGarden()).storage.load(NOW)
-    expect(plants.map((plant) => plant.id)).not.toContain('old-spot-03')
-    expect(plants.length).toBeGreaterThan(1)
+    expect(plants).toEqual([])
   })
 
   it('still guards the old places against newcomers', async () => {
@@ -326,9 +324,11 @@ describe('damaged data', () => {
 describe('changing the garden', () => {
   it('refuses a second plant on the same spot', async () => {
     const { storage, SpotTakenError } = await openGarden()
+    await storage.load(NOW)
+    const first = makePlant({ id: 'plant-a', slotIndex: 0 })
+    await storage.addPlant(first)
     const before = await storage.load(NOW)
-    const { zoneId, slotIndex } = before.plants[0]!
-    const attempt = storage.addPlant(makePlant({ zoneId, slotIndex }))
+    const attempt = storage.addPlant(makePlant({ id: 'plant-b', zoneId: first.zoneId, slotIndex: first.slotIndex }))
     await expect(attempt).rejects.toBeInstanceOf(SpotTakenError)
     expect(await storage.load(NOW)).toEqual(before)
   })
@@ -348,16 +348,21 @@ describe('changing the garden', () => {
 
   it('saves only the plants it is given, and does not invent missing ones', async () => {
     const { storage } = await openGarden()
-    const { plants } = await storage.load(NOW)
-    const [first, second, ...rest] = plants as [Plant, Plant, ...Plant[]]
+    await storage.load(NOW)
+    const first = makePlant({ id: 'plant-a', slotIndex: 0 })
+    const second = makePlant({ id: 'plant-b', slotIndex: 1, type: 'daisy' })
+    await storage.addPlant(first)
+    await storage.addPlant(second)
     const changed = { ...second, note: 'A new note' }
     await storage.savePlants([changed, makePlant({ id: 'nobody' })])
-    expect((await storage.load(NOW)).plants).toEqual([first, changed, ...rest])
+    expect((await storage.load(NOW)).plants).toEqual([first, changed])
   })
 
   it('keeps a note that was saved while someone else was busy watering', async () => {
     const { storage } = await openGarden()
-    const [before] = (await storage.load(NOW)).plants as [Plant]
+    await storage.load(NOW)
+    const before = makePlant()
+    await storage.addPlant(before)
     const watered = changeBetween(before, waterPlant(before, NOW, INES))
     await storage.savePlants([{ id: before.id, note: 'Hello!' }])
     await storage.savePlants([watered])
@@ -365,13 +370,16 @@ describe('changing the garden', () => {
     expect(after).toMatchObject({ note: 'Hello!', lastWateredAt: NOW, lastWateredByName: 'Ines' })
   })
 
-  it('puts the samples back and clears the sky on reset', async () => {
+  it('clears every plant and the sky on reset', async () => {
     const { storage } = await openGarden()
-    const original = await storage.load(NOW)
-    await storage.addPlant(makePlant(freeSlot(original.plants)))
+    await storage.load(NOW)
+    await storage.addPlant(makePlant())
     await storage.saveWeather({ raining: true, lastSoakAt: NOW })
     await storage.reset(NOW)
-    expect(await storage.load(NOW)).toEqual(original)
+    expect(await storage.load(NOW)).toMatchObject({
+      plants: [],
+      weather: { raining: false, lastSoakAt: null },
+    })
   })
 })
 
@@ -412,7 +420,7 @@ describe('a browser that refuses to store anything', () => {
   async function expectWorkingGarden() {
     const { storage, SpotTakenError } = await openGarden()
     const { plants } = await storage.load(NOW)
-    expect(plants.length).toBeGreaterThanOrEqual(4)
+    expect(plants).toEqual([])
 
     const mine = makePlant(freeSlot(plants))
     await storage.addPlant(mine)
@@ -425,7 +433,7 @@ describe('a browser that refuses to store anything', () => {
       onlyInMemory: true,
     })
     await storage.reset(NOW)
-    expect((await storage.load(NOW)).plants).toEqual(plants)
+    expect((await storage.load(NOW)).plants).toEqual([])
   }
 
   it('works from memory when reading and writing throw', async () => {
@@ -481,8 +489,10 @@ describe('a browser that stops saving halfway', () => {
 
   it('does not undo what another tab saved in the meantime', async () => {
     const here = (await openGarden()).storage
+    await here.load(NOW)
+    const first = makePlant({ id: 'first', slotIndex: 0 })
+    await here.addPlant(first)
     const { plants } = await here.load(NOW)
-    const [first] = plants as [Plant]
     const there = (await openGarden()).storage
 
     const mine = makePlant(freeSlot(plants))
@@ -500,7 +510,10 @@ describe('a browser that stops saving halfway', () => {
     expect(after).toHaveLength(plants.length + 2)
     expect(after.find((plant) => plant.id === 'theirs')).toEqual(theirs)
     expect(slotKey(after.find((plant) => plant.id === mine.id)!)).not.toBe(slotKey(theirs))
-    expect(after[0]).toMatchObject({ note: 'From the other tab', lastWateredByName: 'the rain' })
+    expect(after.find((plant) => plant.id === first.id)).toMatchObject({
+      note: 'From the other tab',
+      lastWateredByName: 'the rain',
+    })
     expect(savedPlants()).toEqual(after)
   })
 
@@ -516,20 +529,25 @@ describe('a browser that stops saving halfway', () => {
     expect((await here.load(NOW)).plants).toEqual(plants)
   })
 
-  it('leaves the samples of a new start alone', async () => {
+  it('leaves an emptied garden empty after a late save', async () => {
     const here = (await openGarden()).storage
-    const { plants } = await here.load(NOW)
+    await here.load(NOW)
+    const mine = makePlant()
+    await here.addPlant(mine)
     full = true
-    await here.savePlants(plants.map(({ id }) => ({ id, stage: 3, lastWateredAt: NOW })))
+    await here.savePlants([{ id: mine.id, stage: 3, lastWateredAt: NOW }])
     full = false
     await (await openGarden()).storage.reset(NOW + 1000)
     const fresh = await (await openGarden()).storage.load(NOW + 1000)
     expect(await here.load(NOW + 1000)).toEqual(fresh)
+    expect(fresh.plants).toEqual([])
   })
 
   it('does not take back a newer drink, but still saves the note', async () => {
     const here = (await openGarden()).storage
-    const [first] = (await here.load(NOW)).plants as [Plant]
+    await here.load(NOW)
+    const first = makePlant()
+    await here.addPlant(first)
     full = true
     await here.savePlants([{ id: first.id, stage: 2, lastWateredAt: NOW, note: 'Mine' }])
     full = false

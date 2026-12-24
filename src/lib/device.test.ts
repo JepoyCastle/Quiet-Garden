@@ -125,13 +125,17 @@ describe('switching visitor', () => {
   it('changes who is watering but not who the browser belongs to', async () => {
     const page = await openPage()
     const { self } = page.loadDevice()
-    const friend = page.listVisitors(page.loadDevice()).find((v) => v.ownerKey !== self.ownerKey)!
-    page.updateDevice((device) => ({ ...device, currentOwnerKey: friend.ownerKey }))
+    const guest = { ownerKey: 'guest-lily', name: 'Lily' }
+    page.updateDevice((device) => ({
+      ...device,
+      guests: [...device.guests, guest],
+      currentOwnerKey: guest.ownerKey,
+    }))
 
     const reopened = await openPage()
     const device = reopened.loadDevice()
     expect(device.self).toEqual(self)
-    expect(reopened.currentVisitor(device)).toEqual(friend)
+    expect(reopened.currentVisitor(device)).toEqual(guest)
     expect(reopened.listVisitors(device)[0]).toEqual(self)
   })
 
@@ -165,6 +169,16 @@ describe('switching visitor', () => {
     const page = await openPage()
     const keys = page.listVisitors(page.loadDevice()).map((visitor) => visitor.ownerKey)
     expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
+describe('a visitor introducing themselves', () => {
+  it('keeps the name on this browser for the next visit', async () => {
+    const page = await openPage()
+    page.loadDevice()
+    const named = page.saveVisitorName('  Ines  ')
+    expect(named.self.name).toBe('Ines')
+    expect((await openPage()).loadDevice().self.name).toBe('Ines')
   })
 })
 

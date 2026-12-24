@@ -28,8 +28,10 @@ export interface PlantModalProps {
   /** How much of the foot of the window the panel hides, in pixels. */
   onCover: (pixels: number) => void
   onClaim: (slot: Slot, input: NewPlant) => Promise<boolean>
+  keeper: boolean
   onWater: (plantId: string) => Promise<void>
   onUpdateNote: (plantId: string, note: string) => Promise<boolean>
+  onRemove: (plantId: string) => Promise<boolean>
 }
 
 /** Matches the closing transition in panel.css. */
@@ -44,9 +46,11 @@ export function PlantModal({
   splashes,
   onClose,
   onCover,
+  keeper,
   onClaim,
   onWater,
   onUpdateNote,
+  onRemove,
 }: PlantModalProps) {
   const panelRef = useRef<HTMLElement>(null)
   const headingId = useId()
@@ -117,8 +121,10 @@ export function PlantModal({
           now={now}
           raining={raining}
           splashCount={splashes[shown.plant.id] ?? 0}
+          keeper={keeper}
           onWater={() => onWater(shown.plant.id)}
           onUpdateNote={(note) => onUpdateNote(shown.plant.id, note)}
+          onRemove={() => onRemove(shown.plant.id)}
         />
       )}
       <button type="button" className="tag-panel__close" onClick={onClose} aria-label="Close">

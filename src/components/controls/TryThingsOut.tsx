@@ -52,7 +52,7 @@ export function TryThingsOut({ daysAhead, onSkipDay, onStartOver }: TryThingsOut
       {confirming ? (
         <div role="group" aria-label="Start the garden over" className="mt-3">
           <p className="text-[0.9375rem] leading-snug">
-            This clears every plant in every zone and brings back the ones it began with.
+            This clears every plant in every zone and leaves the beds empty.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button

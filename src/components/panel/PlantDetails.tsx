@@ -20,8 +20,10 @@ interface PlantDetailsProps {
   now: number
   raining: boolean
   splashCount: number
+  keeper: boolean
   onWater: () => Promise<void>
   onUpdateNote: (note: string) => Promise<boolean>
+  onRemove: () => Promise<boolean>
 }
 
 export function PlantDetails({
@@ -31,13 +33,19 @@ export function PlantDetails({
   now,
   raining,
   splashCount,
+  keeper,
   onWater,
   onUpdateNote,
+  onRemove,
 }: PlantDetailsProps) {
   const [splashesBefore] = useState(splashCount)
+  const [removing, setRemoving] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const wateredHere = splashCount > splashesBefore
   const view = getPlantView(plant, now, raining)
   const isMine = plant.ownerKey === visitorKey
+  const canWater = isMine || keeper
+  const canSee = isMine || keeper
   const typeName = PLANT_CATALOG[plant.type].label
 
   return (
@@ -82,9 +90,17 @@ export function PlantDetails({
             </div>
           </div>
 
-          <div className="plant-details__note">
-            <TagNote note={plant.note} editable={isMine} onSave={onUpdateNote} />
-          </div>
+          {canSee && (
+            <div className="plant-details__note">
+              <TagNote
+                note={plant.note}
+                editable={isMine}
+                onSave={onUpdateNote}
+                emptyLabel={isMine ? 'No message for Jepoy yet.' : 'No message on this tag.'}
+                editLabel="Edit message"
+              />
+            </div>
+          )}
 
           <div className="plant-details__facts">
             <p>{describeLastWatering(plant, visitorKey, now)}</p>
@@ -95,18 +111,52 @@ export function PlantDetails({
       </div>
 
       <div className="tag-panel__footer">
-        <button
-          type="button"
-          onClick={() => void onWater()}
-          className="cut cut-press cut-dew flex min-h-14 w-full items-center justify-center gap-3 text-xl font-bold"
-        >
-          <WateringCanIcon
-            key={splashCount}
-            size={28}
-            className={wateredHere ? 'watering-can--tipped' : undefined}
-          />
-          Water
-        </button>
+        {canWater ? (
+          <button
+            type="button"
+            onClick={() => void onWater()}
+            className="cut cut-press cut-dew flex min-h-14 w-full items-center justify-center gap-3 text-xl font-bold"
+          >
+            <WateringCanIcon
+              key={splashCount}
+              size={28}
+              className={wateredHere ? 'watering-can--tipped' : undefined}
+            />
+            Water
+          </button>
+        ) : (
+          <p className="px-1 text-center text-[0.9375rem] leading-snug">
+            Only the person who planted this can water it.
+          </p>
+        )}
+        {isMine &&
+          (confirmRemove ? (
+            <div className="mt-3" role="group" aria-label="Remove this plant">
+              <p className="text-[0.9375rem] leading-snug">
+                This takes your plant out of the garden. You can plant again afterwards.
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                  type="button"
+                  className="cut cut-press cut-moss min-h-11 px-3.5 font-bold"
+                  disabled={removing}
+                  onClick={() => {
+                    setRemoving(true)
+                    void onRemove().finally(() => setRemoving(false))
+                  }}
+                >
+                  Yes, remove it
+                </button>
+                <button type="button" className="quiet-button" onClick={() => setConfirmRemove(false)}>
+                  Keep it
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="quiet-button mt-3" onClick={() => setConfirmRemove(true)}>
+              Remove my plant
+            </button>
+          ))}
       </div>
     </>
   )

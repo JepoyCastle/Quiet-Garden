@@ -2,38 +2,60 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ControlsBar } from './components/ControlsBar.tsx'
 import './components/controls/title.css'
 import { GardenPlot } from './components/GardenPlot.tsx'
+import { NameGate } from './components/NameGate.tsx'
 import { NoticeToast } from './components/NoticeToast.tsx'
+import { PlantLimitAsk } from './components/PlantLimitAsk.tsx'
 import { PlantModal } from './components/PlantModal.tsx'
+import { Welcome } from './components/Welcome.tsx'
+import './components/panel/materials.css'
 import type { Selection } from './components/PlantModal.tsx'
-import { RainOverlay } from './components/RainOverlay.tsx'
 import { ZoneSwitcher } from './components/ZoneSwitcher.tsx'
 import { useGarden } from './hooks/useGarden.ts'
 import type { NewPlant } from './hooks/useGarden.ts'
 import { useSound } from './hooks/useSound.ts'
 import { useZone } from './hooks/useZone.ts'
+import { loadKeeper, saveKeeper } from './lib/keeper.ts'
 import { PLANT_CATALOG } from './lib/plantCatalog.ts'
 import { slotKey } from './lib/slots.ts'
 import { soundEngine } from './lib/soundEngine.ts'
 import { SpotTakenError } from './lib/storage.ts'
 import { timeOfDayAt } from './lib/timeOfDay.ts'
-import type { TimeOfDay } from './lib/timeOfDay.ts'
 import { ZONE_IDS } from './lib/types.ts'
 import type { Slot, ZoneId } from './lib/types.ts'
+import { plantsOwnedBy } from './lib/visitorRules.ts'
+import { loadWelcome, saveWelcome } from './lib/welcome.ts'
+import type { WelcomePhase } from './lib/welcome.ts'
 import { ZONES } from './lib/zones.ts'
 
 export default function App() {
   const garden = useGarden()
-  const sound = useSound(garden.raining)
+  const sound = useSound(false)
   const [zone, setZone] = useZone()
   const [selected, setSelected] = useState<Slot | null>(null)
   const [found, setFound] = useState<{ plantId: string } | null>(null)
   const [coveredBelow, setCoveredBelow] = useState(0)
-  const [lightPreview, setLightPreview] = useState<TimeOfDay | null>(null)
+  const [welcome, setWelcome] = useState<WelcomePhase>(loadWelcome)
+  const [keeper, setKeeper] = useState(loadKeeper)
+  const [pendingSlot, setPendingSlot] = useState<Slot | null>(null)
   const closePanel = useCallback(() => setSelected(null), [])
 
-  // Simulated days are whole days, so garden time keeps the visitor's own hour.
-  const localTime = timeOfDayAt(new Date(garden.now))
-  const timeOfDay = lightPreview ?? localTime
+  function finishWelcome(next: WelcomePhase) {
+    saveWelcome(next)
+    setWelcome(next)
+  }
+
+  function unlockKeeper() {
+    saveKeeper(true)
+    setKeeper(true)
+  }
+
+  function lockKeeper() {
+    saveKeeper(false)
+    setKeeper(false)
+  }
+
+  // Light follows the visitor's own timezone clock.
+  const timeOfDay = timeOfDayAt(new Date())
 
   // A panel belongs to a place in one zone, so it closes when the visitor walks on to another.
   // A plant that was pointed out is done with then, too.
@@ -71,7 +93,26 @@ export default function App() {
 
   function water(plantId: string) {
     soundEngine.plink()
-    return garden.water(plantId)
+    return garden.water(plantId, keeper)
+  }
+
+  async function removePlant(plantId: string) {
+    const removed = await garden.removePlant(plantId)
+    if (removed) closePanel()
+    return removed
+  }
+
+  function chooseSpot(slot: Slot) {
+    const plant = garden.plants.find((item) => slotKey(item) === slotKey(slot))
+    if (plant) {
+      setSelected(slot)
+      return
+    }
+    if (mine.length > 0) {
+      setPendingSlot(slot)
+      return
+    }
+    setSelected(slot)
   }
 
   function walkTo(next: ZoneId) {
@@ -79,7 +120,7 @@ export default function App() {
     setZone(next)
   }
 
-  const mine = garden.plants.filter((plant) => plant.ownerKey === garden.me.ownerKey)
+  const mine = plantsOwnedBy(garden.plants, garden.me.ownerKey)
   function jumpToMine() {
     const next = mine[(mine.findIndex((plant) => plant.id === found?.plantId) + 1) % mine.length]
     if (!next) return
@@ -103,6 +144,8 @@ export default function App() {
     )
   }
 
+  const named = garden.me.name.trim().length > 0
+
   return (
     <main className="relative h-dvh overflow-hidden" data-time={timeOfDay}>
       {/* All the controls come before the garden, so the keyboard need not pass every plant. */}
@@ -119,51 +162,71 @@ export default function App() {
       />
       <ControlsBar
         me={garden.me}
-        visitors={garden.visitors}
-        raining={garden.raining}
-        daysAhead={garden.daysAhead}
-        localTime={localTime}
-        lightPreview={lightPreview}
         soundOn={sound.on}
-        onSwitchVisitor={garden.switchVisitor}
-        onAddVisitor={garden.addVisitor}
-        onSetRaining={garden.setRaining}
-        onPreviewLight={setLightPreview}
+        keeper={keeper}
         onToggleSound={sound.toggle}
-        onSkipDay={garden.skipDay}
-        onReset={() => {
-          closePanel()
-          return garden.resetGarden()
-        }}
+        onUnlockKeeper={unlockKeeper}
+        onLockKeeper={lockKeeper}
       />
       <GardenPlot
         zone={zone}
         plants={garden.plants.filter((plant) => plant.zoneId === zone)}
         now={garden.now}
-        raining={garden.raining}
+        raining={false}
         timeOfDay={timeOfDay}
         myOwnerKey={garden.me.ownerKey}
+        keeper={keeper}
         splashes={garden.splashes}
         selected={selected}
         found={found}
         onArrive={announceFound}
         coveredBelow={coveredBelow}
-        onSelect={setSelected}
+        onSelect={chooseSpot}
         onWaterTouched={() => soundEngine.plink()}
       />
-      <RainOverlay raining={garden.raining} />
       <PlantModal
         selection={selection}
         me={garden.me}
         now={garden.now}
-        raining={garden.raining}
+        raining={false}
         splashes={garden.splashes}
+        keeper={keeper}
         onClose={closePanel}
         onCover={setCoveredBelow}
         onClaim={claimSpot}
         onWater={water}
         onUpdateNote={garden.updateNote}
+        onRemove={removePlant}
       />
+      {garden.plants.length === 0 && welcome === 'done' && named && (
+        <p className="garden-empty cut">The beds are waiting. Choose a place and plant the first seed.</p>
+      )}
+      {welcome !== 'done' && (
+        <Welcome
+          phase={welcome}
+          onWalkIn={() => finishWelcome('tutorial')}
+          onSkip={() => finishWelcome('done')}
+          onFinishTutorial={() => finishWelcome('done')}
+        />
+      )}
+      {welcome === 'done' && !named && <NameGate onSave={garden.introduce} />}
+      {pendingSlot && (
+        <PlantLimitAsk
+          mine={mine}
+          onKeepAndPlant={() => {
+            setSelected(pendingSlot)
+            setPendingSlot(null)
+          }}
+          onRemoveThenPlant={(plantId) => {
+            const slot = pendingSlot
+            setPendingSlot(null)
+            void garden.removePlant(plantId).then((removed) => {
+              if (removed) setSelected(slot)
+            })
+          }}
+          onCancel={() => setPendingSlot(null)}
+        />
+      )}
       <NoticeToast notice={garden.notice} />
     </main>
   )

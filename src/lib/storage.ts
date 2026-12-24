@@ -2,7 +2,6 @@ import { newKey } from './device.ts'
 import { inTurn, onExternalChange, readSaved, trySave } from './localStore.ts'
 import { readRows } from './savedRows.ts'
 import type { ReadResult } from './savedRows.ts'
-import { createSamplePlants } from './samplePlants.ts'
 import { slotKey } from './slots.ts'
 import { isSupabaseConfigured, supabase } from './supabase.ts'
 import type { GardenSnapshot, Plant, PlantChange, Weather } from './types.ts'
@@ -16,7 +15,7 @@ import type { GardenSnapshot, Plant, PlantChange, Weather } from './types.ts'
  * Supabase. Without them it stays in this browser's localStorage.
  */
 export interface GardenStorage {
-  /** Everything needed to draw the garden. Plants sample seeds the very first time. */
+  /** Everything needed to draw the garden. A new garden starts empty. */
   load(now: number): Promise<GardenSnapshot>
   /** Rejects with SpotTakenError if someone else got to the slot first. Never replaces a plant. */
   addPlant(plant: Plant): Promise<void>
@@ -25,8 +24,10 @@ export interface GardenStorage {
    * changing those. Ids that no longer exist are ignored.
    */
   savePlants(changes: PlantChange[]): Promise<void>
+  /** Takes one plant out of the garden. Missing ids are ignored. */
+  removePlant(id: string): Promise<void>
   saveWeather(weather: Weather): Promise<void>
-  /** Clears everything and plants the samples again. */
+  /** Clears every plant and leaves the beds empty. */
   reset(now: number): Promise<void>
   /** Calls back when someone else changes the garden (another tab today, realtime later). */
   subscribe(onChange: () => void): () => void
@@ -59,9 +60,8 @@ export class LocalGardenStorage implements GardenStorage {
   /** Only until another tab has saved something else than what this was to replace. */
   private unsavedWeather: { weather: Weather; replaces: Weather } | null = null
 
-  async load(now: number): Promise<GardenSnapshot> {
-    const garden = this.read()
-    const plants = garden.asSaved ? garden.plants : await inTurn(() => this.settle(now))
+  async load(_now: number): Promise<GardenSnapshot> {
+    const plants = await inTurn(() => this.settle())
     const weather = this.readWeather()
     if (this.unsavedWeather) await this.saveWeather(weather)
     return { plants, weather, onlyInMemory: this.hasUnsaved() || this.unsavedWeather !== null }
@@ -89,14 +89,24 @@ export class LocalGardenStorage implements GardenStorage {
     })
   }
 
+  async removePlant(id: string): Promise<void> {
+    await inTurn(() => {
+      const { plants, strangers } = this.read()
+      const next = plants.filter((plant) => plant.id !== id)
+      this.unsavedPlants = this.unsavedPlants.filter((plant) => plant.id !== id)
+      this.unsavedChanges.delete(id)
+      if (this.write(next, strangers)) return
+    })
+  }
+
   async saveWeather(weather: Weather): Promise<void> {
     const saved = trySave(WEATHER_KEY, weather)
     this.unsavedWeather = saved ? null : { weather, replaces: savedWeather() }
   }
 
-  async reset(now: number): Promise<void> {
+  async reset(_now: number): Promise<void> {
     await inTurn(() => {
-      this.plantSamples(now)
+      this.clearGarden()
     })
     await this.saveWeather(CLEAR_SKY)
   }
@@ -128,21 +138,21 @@ export class LocalGardenStorage implements GardenStorage {
    * Saves what was only just made up or repaired, so that a place handed out today is still the
    * same place tomorrow, and tries again to save what the browser refused before.
    */
-  private settle(now: number): Plant[] {
+  private settle(): Plant[] {
     const { found, plants, strangers } = this.read()
-    if (!found) return this.plantSamples(now)
-    this.write(plants, strangers)
-    return plants
+    if (!found) return this.clearGarden()
+    const kept = withoutDummy(plants)
+    this.write(kept, strangers)
+    return kept
   }
 
-  private plantSamples(now: number): Plant[] {
-    const samples = createSamplePlants(now)
-    if (!this.write(samples, [])) {
+  private clearGarden(): Plant[] {
+    if (!this.write([], [])) {
       if (savedList()) throw new Error('The browser would not let go of the garden it has.')
-      this.unsavedPlants = samples
+      this.unsavedPlants = []
       this.unsavedChanges.clear()
     }
-    return samples
+    return []
   }
 
   private readWeather(): Weather {
@@ -165,7 +175,7 @@ export class LocalGardenStorage implements GardenStorage {
  * as a label on the rows they plant or water.
  */
 export class SupabaseGardenStorage implements GardenStorage {
-  async load(now: number): Promise<GardenSnapshot> {
+  async load(_now: number): Promise<GardenSnapshot> {
     const client = requireClient()
     const [plantsResult, weatherResult] = await Promise.all([
       client.from('plants').select('*').order('planted_at'),
@@ -174,11 +184,7 @@ export class SupabaseGardenStorage implements GardenStorage {
     if (plantsResult.error) throw plantsResult.error
     if (weatherResult.error) throw weatherResult.error
 
-    let plants = plantsFromRows(plantsResult.data)
-    if (plants.length === 0 && (plantsResult.data?.length ?? 0) === 0) {
-      plants = await this.plantSamplesIfEmpty(now)
-    }
-
+    const plants = await this.dropDummyPlants(plantsFromRows(plantsResult.data))
     const weather = weatherResult.data
       ? weatherFromRow(weatherResult.data)
       : await this.ensureWeather()
@@ -204,6 +210,11 @@ export class SupabaseGardenStorage implements GardenStorage {
     for (const { error } of results) if (error) throw error
   }
 
+  async removePlant(id: string): Promise<void> {
+    const { error } = await requireClient().from('plants').delete().eq('id', id)
+    if (error) throw error
+  }
+
   async saveWeather({ raining, lastSoakAt }: Weather): Promise<void> {
     const { error } = await requireClient()
       .from('weather')
@@ -212,12 +223,10 @@ export class SupabaseGardenStorage implements GardenStorage {
     if (error) throw error
   }
 
-  async reset(now: number): Promise<void> {
+  async reset(_now: number): Promise<void> {
     const client = requireClient()
     const cleared = await client.from('plants').delete().neq('id', '')
     if (cleared.error) throw cleared.error
-    const planted = await client.from('plants').insert(createSamplePlants(now).map(toPlantRow))
-    if (planted.error) throw planted.error
     await this.saveWeather(CLEAR_SKY)
   }
 
@@ -245,17 +254,18 @@ export class SupabaseGardenStorage implements GardenStorage {
     }
   }
 
-  private async plantSamplesIfEmpty(now: number): Promise<Plant[]> {
-    const samples = createSamplePlants(now)
-    const { error } = await requireClient().from('plants').insert(samples.map(toPlantRow))
-    if (!error) return samples
-    // Another visitor planted the samples, or claimed a sample slot, in the same moment.
-    if (error.code === '23505') {
-      const again = await requireClient().from('plants').select('*').order('planted_at')
-      if (again.error) throw again.error
-      return plantsFromRows(again.data)
-    }
-    throw error
+  private async dropDummyPlants(plants: Plant[]): Promise<Plant[]> {
+    const dummy = plants.filter(isDummyPlant)
+    if (dummy.length === 0) return plants
+    const { error } = await requireClient()
+      .from('plants')
+      .delete()
+      .in(
+        'id',
+        dummy.map((plant) => plant.id),
+      )
+    if (error) throw error
+    return withoutDummy(plants)
   }
 
   private async ensureWeather(): Promise<Weather> {
@@ -276,6 +286,15 @@ export function createGardenStorage(): GardenStorage {
 function requireClient() {
   if (!supabase) throw new Error('Supabase is not configured.')
   return supabase
+}
+
+/** Sample plants and sample friends from the old demo garden. */
+function isDummyPlant(plant: Plant): boolean {
+  return plant.id.startsWith('sample-') || plant.ownerKey.startsWith('friend-')
+}
+
+function withoutDummy(plants: Plant[]): Plant[] {
+  return plants.filter((plant) => !isDummyPlant(plant))
 }
 
 interface PlantRow {

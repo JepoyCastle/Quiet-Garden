@@ -1,5 +1,4 @@
 import { onExternalChange, readSaved, trySave } from './localStore.ts'
-import { SAMPLE_FRIENDS } from './samplePlants.ts'
 import type { Visitor } from './types.ts'
 
 /**
@@ -77,9 +76,19 @@ function firstVisit(): Device {
   return device
 }
 
-/** This browser's person first, then the sample friends, then any guests. */
+/** Remembers the name this browser gave on the first visit. */
+export function saveVisitorName(name: string): Device {
+  const trimmed = name.trim()
+  return updateDevice((device) => ({
+    ...device,
+    self: { ...device.self, name: trimmed },
+    currentOwnerKey: device.self.ownerKey,
+  }))
+}
+
+/** This browser's person first, then any guests added from the menu. */
 export function listVisitors(device: Device): Visitor[] {
-  return [device.self, ...Object.values(SAMPLE_FRIENDS), ...device.guests]
+  return [device.self, ...device.guests]
 }
 
 export function currentVisitor(device: Device): Visitor {

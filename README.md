@@ -1,8 +1,8 @@
 # The Quiet Garden
 
-A small shared garden for friends and family. Claim a spot, plant a seed, water whoever looks
-thirsty, and leave a line on a wooden tag. Nothing here ever dies. A plant that has been left
-alone for a while dozes off, and wakes up the moment somebody waters it.
+A small shared garden for friends and family. Claim a spot, plant a seed, water what you planted,
+and leave a message for Jepoy on a wooden tag. Nothing here ever dies. A plant that has been left
+alone for a while dozes off, and wakes up the moment it is watered.
 
 ## Running it
 
@@ -28,12 +28,16 @@ Supabase. Without those secrets the published site falls back to each visitor's 
   the Kitchen Rack and the Small Orchard. The signposts show how many plants grow in each. The zone
   is part of the address (`#pond`), so a reload brings you back to the same zone, and the browser's
   Back button to the one before.
-- **Plant.** Choose an empty place, pick one of 16 plants, and sign the tag with your name (up to 24
-  characters) and a note (up to 80). Plants that feel at home in the zone come first, but anything
-  can grow anywhere.
-- **Water.** Open any plant, yours or someone else's, and give it a drink. The tag remembers who
-  watered it last.
-- **Change your note.** You can edit the note on your own plants, not on other people's.
+- **Come in.** The first visit asks for your name. This browser remembers it, including for as long
+  as a private window stays open. A new private window starts fresh.
+- **Plant.** Choose an empty place, pick one of 16 plants, and leave an optional message for Jepoy
+  (up to 80 characters). Each browser can keep two plants. If you already have one and try another
+  place, the garden asks whether to plant another or remove an existing plant. Plants that feel at
+  home in the zone come first, but anything can grow anywhere.
+- **Water.** Open a plant you planted and give it a drink. The tag remembers who watered it last.
+- **Messages.** The note on a tag is a message for Jepoy. Other visitors do not see it. Jepoy can
+  unlock the keeper view from the menu with the keeper password and read every note.
+- **Remove.** You can take your own plant out of the garden.
 - **Jump to my plant.** Takes you to your own plant, wherever it is. If you have several, press it
   again for the next one.
 - **Touch things.** Tap the pond, a flower, a butterfly.
@@ -41,32 +45,25 @@ Supabase. Without those secrets the published site falls back to each visitor's 
 There is always room for one more. Once four in five places in a zone are taken, new ones open up
 further down. Nobody's plant is ever moved, replaced or removed to make space.
 
-A new garden comes with nine sample plants, five on the lawn and one in every other zone, so there
-is something to look at and somebody to water.
+A new garden starts empty. The first visit opens with a short welcome: what the garden is for, the
+metaphor behind the plants, and a few steps for planting, watering and leaving a note. Skip it if
+you already know the way.
 
 The small button next to the menu turns on **garden sounds**: soft rain while it rains, a drop when
 you water something or tap the pond, a wooden chime when you plant or walk to another zone. Sound is
 off until you turn it on. The choice is remembered, but after a reload the browser itself keeps the
 page silent until your first click or key press.
 
-The menu in the top right corner has the rest:
+The garden light follows the visitor's own timezone clock: morning from 5, afternoon from 12,
+golden hour from 17 and night from 20. After dark the butterflies rest and the fireflies come out.
+Rain, light previews, pretend visitors and day simulation are not on the visitor menu.
 
-- **Visiting as.** Switch between yourself, the sample friends and any guests you add by name.
-  Handy for seeing how the garden looks to someone else.
-- **Rain.** Falls on every zone at once. It gives every plant a drink straight away, then another every
-  24 hours while it keeps raining. A page has to be open for that; after a longer absence the garden
-  catches up with one drink. When the rain stops, the soil is left damp.
-- **Light.** The garden follows your own clock: morning from 5, afternoon from 12, golden hour from
-  17 and night from 20. Choose one here to preview it; a reload goes back to local time. After
-  dark the butterflies rest and the fireflies come out.
-- **Simulate +1 day.** Moves this browser's garden clock forward by 24 hours, so you can watch
-  things grow and doze off without waiting.
-- **Start the garden over.** Brings back the sample plants, removes all others, stops the rain and
-  resets the clock. It asks first. Your name and any guests stay.
+The menu in the top right corner shows the name this browser is visiting as, and a keeper unlock
+for reading every note.
 
 Without Supabase keys, the garden is saved in this browser's `localStorage`, and other tabs in the
 same browser keep up with it. Add the keys (see [Moving to Supabase](#moving-to-supabase)) and every
-visitor shares one garden, with live updates when someone plants, waters, or turns on the rain. If
+visitor shares one garden, with live updates when someone plants, waters, or removes a plant. If
 the browser refuses to save, what you do lives in memory until the page closes. The garden tells you
 so when you plant something or change a note, and saves it after all as soon as the browser lets it.
 
@@ -148,7 +145,7 @@ src/
     localStore.ts    JSON in localStorage, and tabs that wait for each other when they save
     soundEngine.ts   rain, water drops and chimes, made with the Web Audio API
     timeOfDay.ts     which light belongs to which hour
-    samplePlants.ts  the plants and friends a new garden starts with
+    welcome.ts       whether this browser has seen the splash and the tutorial
     *.test.ts        tests for all of the above that has rules in it
   components/        one file for each main piece of the page, and their parts in:
     zones/           the five painted scenes, and the strips they grow by
@@ -179,12 +176,12 @@ makes sure two people cannot claim the same place.
 
 ### 2. Add the `.env` keys
 
-Copy `.env.example` to `.env` and fill in the project URL and anon key from **Project Settings →
-API**:
+Copy `.env.example` to `.env` and fill in the project URL and publishable key from **Project
+Settings → API Keys**. A legacy anon public key also works. Never use a secret key here.
 
 ```
 VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
+VITE_SUPABASE_ANON_KEY=your-publishable-or-anon-key
 ```
 
 Restart `npm run dev` after saving. Vite only reads these at startup.
@@ -201,8 +198,7 @@ alter publication supabase_realtime add table public.plants;
 With that in place, a friend planting a seed, changing a note, watering, or the host turning on
 Rain shows up for everyone currently looking at the garden, without a refresh.
 
-The first visit to an empty `plants` table puts the sample plants in. After that the garden is
-shared.
+An empty `plants` table stays empty until someone plants a seed. After that the garden is shared.
 
 ### Before you share it
 

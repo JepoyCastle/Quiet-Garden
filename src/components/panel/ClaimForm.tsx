@@ -85,7 +85,14 @@ export function ClaimForm({ headingId, zone, visitorName, onPlant }: ClaimFormPr
           </div>
 
           <div className="mt-2">
-            <NoteField label="A note for the tag (optional)" value={note} onChange={setNote} />
+            <NoteField
+              label="A message for Jepoy (optional)"
+              value={note}
+              onChange={setNote}
+            />
+            <p className="mt-1.5 text-[0.9375rem] leading-snug">
+              This note is for Jepoy, who keeps the garden. Other visitors will not see it.
+            </p>
           </div>
         </div>
       </div>

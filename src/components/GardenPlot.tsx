@@ -26,6 +26,7 @@ export interface GardenPlotProps {
   raining: boolean
   timeOfDay: TimeOfDay
   myOwnerKey: string
+  keeper: boolean
   splashes: Readonly<Record<string, number>>
   /** The slot whose panel is open, if any. */
   selected: Slot | null
@@ -71,6 +72,7 @@ export function GardenPlot({
   raining,
   timeOfDay,
   myOwnerKey,
+  keeper,
   splashes,
   selected,
   found,
@@ -192,6 +194,7 @@ export function GardenPlot({
                         plant={plant}
                         view={getPlantView(plant, now, raining)}
                         isMine={plant.ownerKey === myOwnerKey}
+                        showNote={keeper || plant.ownerKey === myOwnerKey}
                         splashCount={splashes[plant.id] ?? 0}
                         selected={slotIndex === selectedIndex}
                         drawn={drawn}

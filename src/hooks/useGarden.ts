@@ -5,6 +5,7 @@ import {
   loadDevice,
   newKey,
   saveLateChanges,
+  saveVisitorName,
   subscribeToDevice,
   updateDevice,
 } from '../lib/device.ts'
@@ -18,6 +19,7 @@ import {
 } from '../lib/gardenRules.ts'
 import { changeBetween, createGardenStorage, SpotTakenError } from '../lib/storage.ts'
 import type { GardenSnapshot, Plant, PlantType, Slot, Visitor, Waterer } from '../lib/types.ts'
+import { canPlantMore, canWaterPlant, plantsOwnedBy } from '../lib/visitorRules.ts'
 
 const storage = createGardenStorage()
 const RAIN: Waterer = { ownerKey: null, name: 'the rain' }
@@ -57,9 +59,13 @@ export interface Garden {
   say(text: string, at?: Notice['at']): void
   /** Resolves true when the seed is in the ground. Failures are explained in the notice. */
   claimSpot(slot: Slot, input: NewPlant): Promise<boolean>
-  water(plantId: string): Promise<void>
+  water(plantId: string, asKeeper?: boolean): Promise<void>
   /** Resolves true when saved. Only works on the current visitor's own plants. */
   updateNote(plantId: string, note: string): Promise<boolean>
+  /** Takes this visitor's own plant out of the garden. */
+  removePlant(plantId: string): Promise<boolean>
+  /** Remembers the name this browser gave. */
+  introduce(name: string): void
   setRaining(raining: boolean): Promise<void>
   switchVisitor(ownerKey: string): void
   /** Adds a pretend visitor and switches to them. */
@@ -69,7 +75,7 @@ export interface Garden {
 }
 
 function gardenNow(): number {
-  return Date.now() + loadDevice().clockOffsetMs
+  return Date.now()
 }
 
 export function useGarden(): Garden {
@@ -170,9 +176,10 @@ export function useGarden(): Garden {
   }, [refresh])
 
   // Rain falls on every zone at once, and rain that lasts for days waters everyone once a day.
-  const raining = snapshot?.weather.raining ?? false
+  // Rain is no longer a visitor control. The garden stays under a clear sky.
+  const raining = false
   const lastSoakAt = snapshot?.weather.lastSoakAt ?? null
-  const soakDue = raining && (lastSoakAt === null || now - lastSoakAt >= DAY_MS)
+  const soakDue = false
   useEffect(() => {
     if (!soakDue || soaking.current) return
     soaking.current = true
@@ -210,8 +217,13 @@ export function useGarden(): Garden {
   const claimSpot = useCallback(
     async ({ zoneId, slotIndex }: Slot, input: NewPlant) => {
       const time = gardenNow()
-      const ownerName = input.ownerName.trim().slice(0, NAME_MAX_LENGTH)
+      const ownerName = (input.ownerName || me.name).trim().slice(0, NAME_MAX_LENGTH)
       if (!ownerName) return false
+      const owned = plantsOwnedBy(snapshotRef.current?.plants ?? [], me.ownerKey)
+      if (!canPlantMore(owned.length)) {
+        say('You already have two plants. Remove one if you want to plant here.')
+        return false
+      }
       const seed: Plant = {
         id: newKey('plant'),
         zoneId,
@@ -267,11 +279,11 @@ export function useGarden(): Garden {
       sayKept(`${ownerName} planted a seed.`)
       return true
     },
-    [me.ownerKey, raining, refresh, say, sayKept],
+    [me.name, me.ownerKey, raining, refresh, say, sayKept],
   )
 
   const water = useCallback(
-    async (plantId: string) => {
+    async (plantId: string, asKeeper = false) => {
       // Two overlapping drinks would both start from the same old plant, and one would be lost.
       if (beingWatered.current.has(plantId)) return
       beingWatered.current.add(plantId)
@@ -280,6 +292,11 @@ export function useGarden(): Garden {
       const before = snapshotRef.current?.plants.find((plant) => plant.id === plantId)
       if (!before) {
         beingWatered.current.delete(plantId)
+        return
+      }
+      if (!canWaterPlant(before, me.ownerKey, asKeeper)) {
+        beingWatered.current.delete(plantId)
+        say('You can water the plants you planted.')
         return
       }
       const after = waterPlant(before, time, {
@@ -318,6 +335,37 @@ export function useGarden(): Garden {
     },
     [me, refresh, say],
   )
+
+  const removePlant = useCallback(
+    async (plantId: string) => {
+      const plant = snapshotRef.current?.plants.find((candidate) => candidate.id === plantId)
+      if (!plant || plant.ownerKey !== me.ownerKey) return false
+      writing.current += 1
+      setSnapshot((current) => {
+        if (!current) return current
+        const next = { ...current, plants: current.plants.filter((item) => item.id !== plantId) }
+        snapshotRef.current = next
+        return next
+      })
+      try {
+        await storage.removePlant(plantId)
+        await refresh()
+        sayKept('Your plant is out of the garden.')
+        return true
+      } catch {
+        await refresh()
+        say(NOT_REACHED)
+        return false
+      } finally {
+        writing.current -= 1
+      }
+    },
+    [me.ownerKey, refresh, say, sayKept],
+  )
+
+  const introduce = useCallback((name: string) => {
+    setDevice(saveVisitorName(name))
+  }, [])
 
   const updateNote = useCallback(
     async (plantId: string, note: string) => {
@@ -369,7 +417,7 @@ export function useGarden(): Garden {
       setDevice(updateDevice((saved) => ({ ...saved, clockOffsetMs: 0 })))
       setSplashes({})
       await refresh()
-      say('The garden is back to how it began.')
+      say('The garden is empty again.')
     } catch {
       say(NOT_REACHED)
     }
@@ -394,5 +442,7 @@ export function useGarden(): Garden {
     addVisitor,
     skipDay,
     resetGarden,
+    removePlant,
+    introduce,
   }
 }

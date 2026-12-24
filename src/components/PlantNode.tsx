@@ -18,6 +18,8 @@ export interface PlantNodeProps {
   plant: Plant
   view: PlantView
   isMine: boolean
+  /** True when this visitor may know that the tag has a message. */
+  showNote: boolean
   /** Number of times this plant was watered by hand; a change replays the splash. */
   splashCount: number
   /** True while this plant's panel is open. */
@@ -36,12 +38,12 @@ const MOOD_WORDS: Record<PlantMood, string | null> = {
 /** Names longer than this get slightly smaller lettering so they still fit the tag. */
 const LONG_NAME = 12
 
-function describe(plant: Plant, view: PlantView, isMine: boolean): string {
+function describe(plant: Plant, view: PlantView, isMine: boolean, showNote: boolean): string {
   return [
     describePlant(plant),
     stageLabel(plant.type, view.stage).toLowerCase(),
     MOOD_WORDS[view.mood],
-    plant.note ? 'has a note' : null,
+    showNote && plant.note ? 'has a note' : null,
     isMine ? 'yours' : null,
   ]
     .filter((part) => part !== null)
@@ -99,6 +101,7 @@ export function PlantNode({
   plant,
   view,
   isMine,
+  showNote,
   splashCount,
   selected,
   drawn,
@@ -114,7 +117,7 @@ export function PlantNode({
       data-afloat={container.floats}
       style={{ '--clear': clearAbove(plant, view) } as CSSProperties}
       data-selected={selected || undefined}
-      aria-label={describe(plant, view, isMine)}
+      aria-label={describe(plant, view, isMine, showNote)}
       onClick={() => {
         touch()
         onSelect(plant.id)
@@ -157,7 +160,7 @@ export function PlantNode({
               />
             )}
           </span>
-          <Tag name={plant.ownerName} hasNote={plant.note !== ''} isMine={isMine} />
+          <Tag name={plant.ownerName} hasNote={showNote && plant.note !== ''} isMine={isMine} />
         </span>
       )}
     </button>
