@@ -17,7 +17,9 @@ import {
   NOTE_MAX_LENGTH,
   waterPlant,
 } from '../lib/gardenRules.ts'
-import { changeBetween, createGardenStorage, SpotTakenError } from '../lib/storage.ts'
+import * as keeper from '../lib/keeper.ts'
+import type { KeeperSignIn } from '../lib/keeper.ts'
+import { changeBetween, createGardenStorage, GardenError } from '../lib/storage.ts'
 import type { GardenSnapshot, Plant, PlantType, Slot, Visitor, Waterer } from '../lib/types.ts'
 import { canPlantMore, canWaterPlant, plantsOwnedBy } from '../lib/visitorRules.ts'
 
@@ -48,6 +50,8 @@ export interface Garden {
   /** Garden time: real time plus any simulated days. */
   now: number
   me: Visitor
+  /** The keeper is signed in here, so every plant has its name and note. */
+  asKeeper: boolean
   visitors: Visitor[]
   /** How many days "Simulate +1 day" has added. */
   daysAhead: number
@@ -66,6 +70,8 @@ export interface Garden {
   removePlant(plantId: string): Promise<boolean>
   /** Remembers the name this browser gave. */
   introduce(name: string): void
+  signInKeeper(email: string, password: string): Promise<KeeperSignIn>
+  signOutKeeper(): Promise<void>
   setRaining(raining: boolean): Promise<void>
   switchVisitor(ownerKey: string): void
   /** Adds a pretend visitor and switches to them. */
@@ -257,7 +263,7 @@ export function useGarden(): Garden {
           snapshotRef.current = next
           return next
         })
-        if (error instanceof SpotTakenError) {
+        if (error instanceof GardenError) {
           await refresh()
           say(error.message)
         } else {
@@ -299,10 +305,8 @@ export function useGarden(): Garden {
         say('You can water the plants you planted.')
         return
       }
-      const after = waterPlant(before, time, {
-        ownerKey: me.ownerKey,
-        name: me.name || 'a visitor',
-      })
+      const waterer: Waterer = { ownerKey: me.ownerKey, name: me.name || 'a visitor' }
+      const after = waterPlant(before, time, waterer)
       writing.current += 1
       setSnapshot((current) => {
         if (!current) return current
@@ -314,7 +318,7 @@ export function useGarden(): Garden {
         return next
       })
       try {
-        await storage.savePlants([changeBetween(before, after)])
+        await storage.waterPlant(before, time, waterer)
         await refresh()
         say(describeWatering(before, after, time))
       } catch {
@@ -367,13 +371,38 @@ export function useGarden(): Garden {
     setDevice(saveVisitorName(name))
   }, [])
 
+  const signInKeeper = useCallback(
+    async (email: string, password: string) => {
+      const answer = await keeper.signInKeeper(email, password)
+      // The names and notes come from the database, and only now that it knows who is asking.
+      if (answer === 'welcome') await refresh()
+      return answer
+    },
+    [refresh],
+  )
+
+  const signOutKeeper = useCallback(async () => {
+    await keeper.signOutKeeper()
+    // Off the screen at once, even if the garden cannot be reached to load it again.
+    setSnapshot((current) => {
+      if (!current) return current
+      const plants = current.plants.map((plant) =>
+        plant.ownerKey === me.ownerKey
+          ? plant
+          : { ...plant, ownerName: '', note: '', lastWateredByName: null },
+      )
+      return { ...current, plants, asKeeper: false }
+    })
+    await refresh()
+  }, [me.ownerKey, refresh])
+
   const updateNote = useCallback(
     async (plantId: string, note: string) => {
       try {
         const { plants } = await storage.load(gardenNow())
         const plant = plants.find((candidate) => candidate.id === plantId)
         if (!plant || plant.ownerKey !== me.ownerKey) return false
-        await storage.savePlants([{ id: plantId, note: note.trim().slice(0, NOTE_MAX_LENGTH) }])
+        await storage.saveNote(plantId, note.trim().slice(0, NOTE_MAX_LENGTH))
         await refresh()
         sayKept('Your tag has a new note.')
         return true
@@ -429,6 +458,7 @@ export function useGarden(): Garden {
     raining,
     now,
     me,
+    asKeeper: snapshot?.asKeeper === true,
     visitors,
     daysAhead: Math.round(device.clockOffsetMs / DAY_MS),
     splashes,
@@ -444,5 +474,7 @@ export function useGarden(): Garden {
     resetGarden,
     removePlant,
     introduce,
+    signInKeeper,
+    signOutKeeper,
   }
 }

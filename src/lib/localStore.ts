@@ -40,25 +40,26 @@ const SETTLE_MS = 40
 /**
  * Runs a change that reads something and writes it back, while no other tab does the same. Without
  * this, two tabs that change the garden in the same instant write over each other. Browsers offer
- * these locks on https and localhost only; elsewhere the change simply runs.
+ * these locks on https and localhost only; elsewhere the change simply runs. Changes to different
+ * things (`what`) do not wait for each other.
  */
-export function inTurn<T>(change: () => T): Promise<T> {
+export function inTurn<T>(change: () => T | Promise<T>, what = ''): Promise<T> {
   return new Promise((resolve, reject) => {
     let ran = false
-    const run = () => {
+    const run = async () => {
       if (ran) return
       ran = true
       try {
-        resolve(change())
+        resolve(await change())
       } catch (error) {
         reject(error)
       }
     }
     const locks = globalThis.navigator?.locks
-    if (!locks) return run()
+    if (!locks) return void run()
     locks
-      .request(PREFIX, async () => {
-        run()
+      .request(PREFIX + what, async () => {
+        await run()
         await new Promise((done) => setTimeout(done, SETTLE_MS))
       })
       // A browser that blocks storage may refuse the lock as well.

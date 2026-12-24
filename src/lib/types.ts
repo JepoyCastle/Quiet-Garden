@@ -73,6 +73,8 @@ export interface GardenSnapshot {
   weather: Weather
   /** Something in it could not be saved and is gone once the page is closed. */
   onlyInMemory?: boolean
+  /** The keeper is signed in here, so every plant came with its name and note. */
+  asKeeper?: boolean
 }
 
 /** Someone who can plant and water. `name` is empty until they introduce themselves. */

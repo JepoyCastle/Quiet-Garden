@@ -14,7 +14,6 @@ import { useGarden } from './hooks/useGarden.ts'
 import type { NewPlant } from './hooks/useGarden.ts'
 import { useSound } from './hooks/useSound.ts'
 import { useZone } from './hooks/useZone.ts'
-import { loadKeeper, saveKeeper } from './lib/keeper.ts'
 import { PLANT_CATALOG } from './lib/plantCatalog.ts'
 import { slotKey } from './lib/slots.ts'
 import { soundEngine } from './lib/soundEngine.ts'
@@ -35,23 +34,13 @@ export default function App() {
   const [found, setFound] = useState<{ plantId: string } | null>(null)
   const [coveredBelow, setCoveredBelow] = useState(0)
   const [welcome, setWelcome] = useState<WelcomePhase>(loadWelcome)
-  const [keeper, setKeeper] = useState(loadKeeper)
+  const keeper = garden.asKeeper
   const [pendingSlot, setPendingSlot] = useState<Slot | null>(null)
   const closePanel = useCallback(() => setSelected(null), [])
 
   function finishWelcome(next: WelcomePhase) {
     saveWelcome(next)
     setWelcome(next)
-  }
-
-  function unlockKeeper() {
-    saveKeeper(true)
-    setKeeper(true)
-  }
-
-  function lockKeeper() {
-    saveKeeper(false)
-    setKeeper(false)
   }
 
   // Light follows the visitor's own timezone clock.
@@ -165,8 +154,8 @@ export default function App() {
         soundOn={sound.on}
         keeper={keeper}
         onToggleSound={sound.toggle}
-        onUnlockKeeper={unlockKeeper}
-        onLockKeeper={lockKeeper}
+        onKeeperSignIn={garden.signInKeeper}
+        onKeeperSignOut={garden.signOutKeeper}
       />
       <GardenPlot
         zone={zone}

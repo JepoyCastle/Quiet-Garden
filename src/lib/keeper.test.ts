@@ -1,36 +1,73 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-let saved: Map<string, string>
-
-async function openPage() {
-  vi.resetModules()
-  return import('./keeper.ts')
+interface Line {
+  signIn?: { error: { code?: string } | null }
+  isKeeper?: { data: unknown; error: unknown }
+  tags?: { data: unknown; error: unknown }
+  session?: object | null
 }
 
-beforeEach(() => {
-  saved = new Map()
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => saved.get(key) ?? null,
-    setItem: (key: string, value: string) => void saved.set(key, value),
-  })
-})
+/** Loads the module with a pretend line to Supabase that gives these answers. */
+async function openPage(line: Line | null) {
+  vi.resetModules()
+  const signOut = vi.fn(async () => ({ error: null }))
+  const signIn = vi.fn(async (_with: object) => line?.signIn ?? { error: null })
+  const rpc = vi.fn(async (name: string) => (name === 'is_keeper' ? line?.isKeeper : line?.tags))
+  const auth = {
+    signInWithPassword: signIn,
+    signOut,
+    getSession: async () => ({ data: { session: line?.session ?? null } }),
+  }
+  vi.doMock('./supabase.ts', () => ({ keeperLine: line && { auth, rpc } }))
+  return { ...(await import('./keeper.ts')), signIn, signOut, rpc }
+}
 
 afterEach(() => {
-  vi.unstubAllGlobals()
+  vi.doUnmock('./supabase.ts')
 })
 
-describe('keeper unlock', () => {
-  it('starts locked and remembers an unlock in this browser', async () => {
-    const page = await openPage()
-    expect(page.loadKeeper()).toBe(false)
-    page.saveKeeper(true)
-    expect((await openPage()).loadKeeper()).toBe(true)
+describe('signing in as the keeper', () => {
+  it('lets in an account that the database knows as the keeper', async () => {
+    const page = await openPage({ isKeeper: { data: true, error: null } })
+    expect(await page.signInKeeper(' me@example.test ', 'secret')).toBe('welcome')
+    expect(page.signIn).toHaveBeenCalledWith({ email: 'me@example.test', password: 'secret' })
+    expect(page.signOut).not.toHaveBeenCalled()
   })
 
-  it('accepts the keeper password and rejects anything else', async () => {
-    const { passwordMatches } = await openPage()
-    expect(await passwordMatches('wrong')).toBe(false)
-    expect(await passwordMatches('')).toBe(false)
-    expect(await passwordMatches('keeper-pass')).toBe(false)
+  it('turns away a wrong password, and any other account', async () => {
+    const wrong = await openPage({ signIn: { error: { code: 'invalid_credentials' } } })
+    expect(await wrong.signInKeeper('me@example.test', 'nope')).toBe('no-match')
+
+    const stranger = await openPage({ isKeeper: { data: false, error: null } })
+    expect(await stranger.signInKeeper('you@example.test', 'secret')).toBe('not-the-keeper')
+    expect(stranger.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  })
+
+  it('stays out when the garden does not answer', async () => {
+    const offline = await openPage({ signIn: { error: {} } })
+    expect(await offline.signInKeeper('me@example.test', 'secret')).toBe('not-reached')
+
+    const halfway = await openPage({ isKeeper: { data: null, error: { code: '' } } })
+    expect(await halfway.signInKeeper('me@example.test', 'secret')).toBe('not-reached')
+    expect(halfway.signOut).toHaveBeenCalled()
+  })
+
+  it('has nobody to let in without a shared garden', async () => {
+    const page = await openPage(null)
+    expect(await page.signInKeeper('me@example.test', 'secret')).toBe('not-reached')
+    expect(await page.readTags()).toBeNull()
+  })
+})
+
+describe('reading the tags', () => {
+  it('does not even ask while nobody is signed in', async () => {
+    const page = await openPage({ session: null })
+    expect(await page.readTags()).toBeNull()
+    expect(page.rpc).not.toHaveBeenCalled()
+  })
+
+  it('gives nothing to an account that is no longer the keeper', async () => {
+    const page = await openPage({ session: {}, tags: { data: null, error: { code: 'QG003' } } })
+    expect(await page.readTags()).toBeNull()
   })
 })

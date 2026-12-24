@@ -1,4 +1,6 @@
 import { useCallback, useId, useRef, useState } from 'react'
+import type { KeeperSignIn } from '../lib/keeper.ts'
+import { isSupabaseConfigured } from '../lib/supabase.ts'
 import type { Visitor } from '../lib/types.ts'
 import './controls/controls.css'
 import { KeeperUnlock } from './controls/KeeperUnlock.tsx'
@@ -14,18 +16,18 @@ export interface ControlsBarProps {
   soundOn: boolean
   keeper: boolean
   onToggleSound: () => void
-  onUnlockKeeper: () => void
-  onLockKeeper: () => void
+  onKeeperSignIn: (email: string, password: string) => Promise<KeeperSignIn>
+  onKeeperSignOut: () => Promise<void>
 }
 
-/** Small corner menu: who is visiting, sound, and the keeper unlock. */
+/** Small corner menu: who is visiting, sound, and the keeper's way in. */
 export function ControlsBar({
   me,
   soundOn,
   keeper,
   onToggleSound,
-  onUnlockKeeper,
-  onLockKeeper,
+  onKeeperSignIn,
+  onKeeperSignOut,
 }: ControlsBarProps) {
   const [open, setOpen] = useState(false)
   const cornerRef = useRef<HTMLDivElement>(null)
@@ -74,9 +76,16 @@ export function ControlsBar({
                 own.
               </p>
             </div>
-            <div className="menu__part">
-              <KeeperUnlock unlocked={keeper} onUnlock={onUnlockKeeper} onLock={onLockKeeper} />
-            </div>
+            {/* A garden that stays in this browser has no other visitors, and no keeper. */}
+            {isSupabaseConfigured() && (
+              <div className="menu__part">
+                <KeeperUnlock
+                  unlocked={keeper}
+                  onSignIn={onKeeperSignIn}
+                  onSignOut={onKeeperSignOut}
+                />
+              </div>
+            )}
           </div>
         </div>
       )}

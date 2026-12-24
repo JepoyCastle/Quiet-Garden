@@ -1,24 +1,32 @@
-import { newKey } from './device.ts'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { signInVisitor } from './account.ts'
+import { currentVisitor, listVisitors, loadDevice, newKey } from './device.ts'
+import { waterPlant } from './gardenRules.ts'
+import { readTags } from './keeper.ts'
+import type { KeeperTag } from './keeper.ts'
 import { inTurn, onExternalChange, readSaved, trySave } from './localStore.ts'
 import { readRows } from './savedRows.ts'
 import type { ReadResult } from './savedRows.ts'
 import { slotKey } from './slots.ts'
-import { isSupabaseConfigured, supabase } from './supabase.ts'
-import type { GardenSnapshot, Plant, PlantChange, Weather } from './types.ts'
+import { isSupabaseConfigured, keeperLine, supabase } from './supabase.ts'
+import type { GardenSnapshot, Plant, PlantChange, Waterer, Weather } from './types.ts'
 
 /**
  * The one door between the app and wherever the garden is kept.
  *
- * The methods are plain row operations with no growing rules inside, so another backend
- * only has to implement this interface and be returned from `createGardenStorage`.
  * With `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` the garden is shared through
- * Supabase. Without them it stays in this browser's localStorage.
+ * Supabase. Without them it stays in this browser's localStorage. Another backend only has to
+ * implement this interface and be returned from `createGardenStorage`.
  */
 export interface GardenStorage {
   /** Everything needed to draw the garden. A new garden starts empty. */
   load(now: number): Promise<GardenSnapshot>
   /** Rejects with SpotTakenError if someone else got to the slot first. Never replaces a plant. */
   addPlant(plant: Plant): Promise<void>
+  /** Gives one plant a drink. `plant` is how it looked to whoever holds the watering can. */
+  waterPlant(plant: Plant, now: number, by: Waterer): Promise<void>
+  /** Rejects if the note could not be written, so nobody is told that it was. */
+  saveNote(id: string, note: string): Promise<void>
   /**
    * Overwrites the given fields and leaves the others as they are, because someone else may be
    * changing those. Ids that no longer exist are ignored.
@@ -26,6 +34,7 @@ export interface GardenStorage {
   savePlants(changes: PlantChange[]): Promise<void>
   /** Takes one plant out of the garden. Missing ids are ignored. */
   removePlant(id: string): Promise<void>
+  /** This, `savePlants` and `reset` reach everybody's plants, so a shared garden refuses them. */
   saveWeather(weather: Weather): Promise<void>
   /** Clears every plant and leaves the beds empty. */
   reset(now: number): Promise<void>
@@ -33,7 +42,10 @@ export interface GardenStorage {
   subscribe(onChange: () => void): () => void
 }
 
-export class SpotTakenError extends Error {
+/** Something the garden would not do, in words for the visitor. */
+export class GardenError extends Error {}
+
+export class SpotTakenError extends GardenError {
   constructor() {
     super('Someone just planted here. Try another spot.')
     this.name = 'SpotTakenError'
@@ -74,6 +86,14 @@ export class LocalGardenStorage implements GardenStorage {
       if (this.write([...plants, plant], strangers)) return
       this.unsavedPlants = [...this.unsavedPlants, plant]
     })
+  }
+
+  async waterPlant(plant: Plant, now: number, by: Waterer): Promise<void> {
+    await this.savePlants([changeBetween(plant, waterPlant(plant, now, by))])
+  }
+
+  async saveNote(id: string, note: string): Promise<void> {
+    await this.savePlants([{ id, note }])
   }
 
   async savePlants(changes: PlantChange[]): Promise<void> {
@@ -170,64 +190,85 @@ export class LocalGardenStorage implements GardenStorage {
 }
 
 /**
- * The shared garden. Same methods as the localStorage version, so the rest of the app
- * does not care which one is in use. ownerKey never leaves the visitor's browser except
- * as a label on the rows they plant or water.
+ * The shared garden. Same methods as the localStorage version, so the rest of the app does not
+ * care which one is in use.
+ *
+ * The browser cannot reach the tables. It calls the functions in supabase/schema.sql, and those
+ * decide what this visitor may see and change. Names and notes only arrive for the visitor's own
+ * plants, or for all of them once the keeper has signed in.
  */
 export class SupabaseGardenStorage implements GardenStorage {
+  /** The key this browser used before there were accounts has been handed in. */
+  private keyHandedIn = readSaved(KEY_HANDED_IN) === true
+  private nextTry = 0
+
   async load(_now: number): Promise<GardenSnapshot> {
     const client = requireClient()
-    const [plantsResult, weatherResult] = await Promise.all([
-      client.from('plants').select('*').order('planted_at'),
-      client.from('weather').select('*').eq('id', true).maybeSingle(),
+    await this.takeBackOldPlants(client)
+    const [garden, sky, tags] = await Promise.all([
+      client.rpc('garden_view'),
+      client.from('weather').select('raining, last_soak_at').maybeSingle(),
+      readTags(),
     ])
-    if (plantsResult.error) throw plantsResult.error
-    if (weatherResult.error) throw weatherResult.error
-
-    const plants = await this.dropDummyPlants(plantsFromRows(plantsResult.data))
-    const weather = weatherResult.data
-      ? weatherFromRow(weatherResult.data)
-      : await this.ensureWeather()
-    return { plants, weather }
+    if (garden.error) throw garden.error
+    if (sky.error) throw sky.error
+    return {
+      plants: plantsFromRows(garden.data, tags),
+      weather: sky.data ? weatherFromRow(sky.data) : CLEAR_SKY,
+      asKeeper: tags !== null,
+    }
   }
 
   async addPlant(plant: Plant): Promise<void> {
-    const { error } = await requireClient().from('plants').insert(toPlantRow(plant))
-    if (error?.code === '23505') throw new SpotTakenError()
+    const client = requireClient()
+    try {
+      await signInVisitor(client)
+    } catch (error) {
+      if (isTooManyRequests(error)) throw new GardenError(CROWD_AT_THE_GATE)
+      throw error
+    }
+    const { error } = await client.rpc('plant_seed', {
+      p_id: plant.id,
+      p_zone_id: plant.zoneId,
+      p_slot_index: plant.slotIndex,
+      p_type: plant.type,
+      p_owner_name: plant.ownerName,
+      p_note: plant.note,
+    })
+    if (!error) return
+    if (error.code === '23505') throw new SpotTakenError()
+    throw REFUSALS[error.code] ? new GardenError(REFUSALS[error.code]) : error
+  }
+
+  /** The database works out what the drink does, by its own clock. */
+  async waterPlant(plant: Plant, _now: number, by: Waterer): Promise<void> {
+    const line = plant.ownerKey === by.ownerKey ? requireClient() : keeperLine
+    if (!line) throw new Error('Only the owner and the keeper can water this plant.')
+    const { error } = await line.rpc('water_plant', { p_id: plant.id, p_name: by.name })
     if (error) throw error
   }
 
-  /** update, not upsert: a plant that no longer exists must not come back. */
-  async savePlants(changes: PlantChange[]): Promise<void> {
-    const client = requireClient()
-    const results = await Promise.all(
-      changes.map((change) => {
-        const fields = toPlantRow(change)
-        delete fields.id
-        return client.from('plants').update(fields).eq('id', change.id)
-      }),
-    )
-    for (const { error } of results) if (error) throw error
+  async saveNote(id: string, note: string): Promise<void> {
+    const { data: saved, error } = await requireClient().rpc('edit_note', { p_id: id, p_note: note })
+    if (error) throw error
+    if (saved !== true) throw new Error('This visitor has no such plant.')
   }
 
   async removePlant(id: string): Promise<void> {
-    const { error } = await requireClient().from('plants').delete().eq('id', id)
+    const { error } = await requireClient().rpc('remove_plant', { p_id: id })
     if (error) throw error
   }
 
-  async saveWeather({ raining, lastSoakAt }: Weather): Promise<void> {
-    const { error } = await requireClient()
-      .from('weather')
-      .update({ raining, last_soak_at: lastSoakAt })
-      .eq('id', true)
-    if (error) throw error
+  async savePlants(): Promise<void> {
+    throw new Error(NOT_FOR_ONE_VISITOR)
   }
 
-  async reset(_now: number): Promise<void> {
-    const client = requireClient()
-    const cleared = await client.from('plants').delete().neq('id', '')
-    if (cleared.error) throw cleared.error
-    await this.saveWeather(CLEAR_SKY)
+  async saveWeather(): Promise<void> {
+    throw new Error(NOT_FOR_ONE_VISITOR)
+  }
+
+  async reset(): Promise<void> {
+    throw new Error(NOT_FOR_ONE_VISITOR)
   }
 
   subscribe(onChange: () => void): () => void {
@@ -240,12 +281,13 @@ export class SupabaseGardenStorage implements GardenStorage {
       timer = setTimeout(onChange, 80)
     }
 
+    // This table holds nothing but a number that goes up with every change, so what is sent to
+    // everybody says that something happened, and not what.
     // A fresh name each time: channel() reuses an existing channel, and adding listeners
     // to one that has already subscribed throws.
     const channel = client
       .channel(newKey('garden'))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'plants' }, ping)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'weather' }, ping)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'garden_pulse' }, ping)
       .subscribe()
 
     return () => {
@@ -254,28 +296,44 @@ export class SupabaseGardenStorage implements GardenStorage {
     }
   }
 
-  private async dropDummyPlants(plants: Plant[]): Promise<Plant[]> {
-    const dummy = plants.filter(isDummyPlant)
-    if (dummy.length === 0) return plants
-    const { error } = await requireClient()
-      .from('plants')
-      .delete()
-      .in(
-        'id',
-        dummy.map((plant) => plant.id),
-      )
-    if (error) throw error
-    return withoutDummy(plants)
+  /**
+   * Plants from before there were accounts belong to a key this browser made up. The first time it
+   * comes back it swaps that key for an account. If that does not work out, the garden still opens
+   * and it is tried again a little later.
+   */
+  private async takeBackOldPlants(client: SupabaseClient): Promise<void> {
+    if (this.keyHandedIn || Date.now() < this.nextTry) return
+    this.nextTry = Date.now() + RETRY_MS
+    try {
+      const keys = { p_old_keys: listVisitors(loadDevice()).map(({ ownerKey }) => ownerKey) }
+      const { data: waiting, error } = await client.rpc('plants_waiting', keys)
+      if (error) throw error
+      if (waiting === true) {
+        await signInVisitor(client)
+        const claimed = await client.rpc('claim_plants', keys)
+        if (claimed.error) throw claimed.error
+      }
+      this.keyHandedIn = true
+      trySave(KEY_HANDED_IN, true)
+    } catch {
+      // Their plants stay where they are and keep waiting.
+    }
   }
+}
 
-  private async ensureWeather(): Promise<Weather> {
-    const client = requireClient()
-    const inserted = await client.from('weather').insert({ id: true, raining: false, last_soak_at: null })
-    if (inserted.error && inserted.error.code !== '23505') throw inserted.error
-    const { data, error } = await client.from('weather').select('*').eq('id', true).maybeSingle()
-    if (error) throw error
-    return data ? weatherFromRow(data) : CLEAR_SKY
-  }
+const KEY_HANDED_IN = 'key-handed-in'
+const RETRY_MS = 60_000
+const NOT_FOR_ONE_VISITOR = 'In a shared garden no visitor can change everybody\'s plants.'
+const CROWD_AT_THE_GATE = 'Many new gardeners are arriving at once. Please try again in a while.'
+
+/** What the database says no to, by the error codes in supabase/schema.sql. */
+const REFUSALS: Partial<Record<string, string>> = {
+  QG002: 'You already have two plants. Remove one if you want to plant here.',
+  QG004: 'The garden does not reach that far yet. Try another spot.',
+}
+
+function isTooManyRequests(error: unknown): boolean {
+  return (error as { status?: unknown } | null)?.status === 429
 }
 
 /** Uses Supabase when the env keys are present, otherwise this browser's localStorage. */
@@ -297,46 +355,49 @@ function withoutDummy(plants: Plant[]): Plant[] {
   return plants.filter((plant) => !isDummyPlant(plant))
 }
 
-interface PlantRow {
+/** What garden_view gives for one plant. Name and note are null unless it is the visitor's own. */
+interface SeenPlant {
   id: string
   zone_id: string
   slot_index: number
-  owner_key: string
-  owner_name: string
   type: string
-  note: string
   stage: number
   planted_at: number
   last_grew_at: number | null
   growth_banked: boolean
   last_watered_at: number | null
-  last_watered_by_key: string | null
-  last_watered_by_name: string | null
+  mine: boolean
+  watered_by_me: boolean
+  owner_name: string | null
+  note: string | null
 }
 
-function plantsFromRows(rows: unknown): Plant[] {
-  const mapped = (Array.isArray(rows) ? rows : []).map(fromPlantRow)
-  return readRows(mapped).plants
+/** The page only ever asks whether a plant is the visitor's own, so nobody else needs a key. */
+const SOMEONE_ELSE = 'someone-else'
+
+function plantsFromRows(rows: unknown, tags: KeeperTag[] | null): Plant[] {
+  const me = currentVisitor(loadDevice()).ownerKey
+  const tagOf = new Map(tags?.map((tag) => [tag.id, tag]))
+  const seen = Array.isArray(rows) ? (rows as SeenPlant[]) : []
+  return readRows(seen.map((plant) => fromSeenPlant(plant, me, tagOf.get(plant.id)))).plants
 }
 
-function fromPlantRow(row: unknown): unknown {
-  if (typeof row !== 'object' || row === null) return row
-  const plant = row as Partial<PlantRow>
+function fromSeenPlant(plant: SeenPlant, me: string, tag: KeeperTag | undefined): object {
   return {
     id: plant.id,
     zoneId: plant.zone_id,
-    slotIndex: asNumber(plant.slot_index),
-    ownerKey: plant.owner_key,
-    ownerName: plant.owner_name,
+    slotIndex: plant.slot_index,
+    ownerKey: plant.mine ? me : SOMEONE_ELSE,
+    ownerName: plant.owner_name ?? tag?.owner_name ?? '',
     type: plant.type,
-    note: plant.note,
-    stage: asNumber(plant.stage),
-    plantedAt: asNumber(plant.planted_at),
-    lastGrewAt: asNumber(plant.last_grew_at) ?? null,
-    growthBanked: plant.growth_banked === true,
-    lastWateredAt: asNumber(plant.last_watered_at) ?? null,
-    lastWateredByKey: plant.last_watered_by_key ?? null,
-    lastWateredByName: plant.last_watered_by_name ?? null,
+    note: plant.note ?? tag?.note ?? '',
+    stage: plant.stage,
+    plantedAt: plant.planted_at,
+    lastGrewAt: plant.last_grew_at,
+    growthBanked: plant.growth_banked,
+    lastWateredAt: plant.last_watered_at,
+    lastWateredByKey: plant.watered_by_me || tag?.watered_by_me ? me : null,
+    lastWateredByName: tag?.last_watered_by_name ?? null,
   }
 }
 
@@ -348,24 +409,6 @@ function asNumber(value: unknown): number | undefined {
     if (Number.isFinite(parsed)) return parsed
   }
   return undefined
-}
-
-function toPlantRow(plant: PlantChange): Partial<PlantRow> & { id?: string } {
-  const row: Partial<PlantRow> & { id?: string } = { id: plant.id }
-  if (plant.zoneId !== undefined) row.zone_id = plant.zoneId
-  if (plant.slotIndex !== undefined) row.slot_index = plant.slotIndex
-  if (plant.ownerKey !== undefined) row.owner_key = plant.ownerKey
-  if (plant.ownerName !== undefined) row.owner_name = plant.ownerName
-  if (plant.type !== undefined) row.type = plant.type
-  if (plant.note !== undefined) row.note = plant.note
-  if (plant.stage !== undefined) row.stage = plant.stage
-  if (plant.plantedAt !== undefined) row.planted_at = plant.plantedAt
-  if (plant.lastGrewAt !== undefined) row.last_grew_at = plant.lastGrewAt
-  if (plant.growthBanked !== undefined) row.growth_banked = plant.growthBanked
-  if (plant.lastWateredAt !== undefined) row.last_watered_at = plant.lastWateredAt
-  if (plant.lastWateredByKey !== undefined) row.last_watered_by_key = plant.lastWateredByKey
-  if (plant.lastWateredByName !== undefined) row.last_watered_by_name = plant.lastWateredByName
-  return row
 }
 
 function weatherFromRow(row: { raining?: unknown; last_soak_at?: unknown }): Weather {
