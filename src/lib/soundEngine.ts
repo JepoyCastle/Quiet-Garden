@@ -5,6 +5,8 @@
  * until `unlock` is called from such a moment. Until then the engine just remembers what is wanted.
  */
 
+import { createMoodBed, type MoodBed, type MoodId } from './moodMusic.ts'
+
 /** Everything passes through here, so nothing can ever be loud. */
 const MASTER_VOLUME = 0.32
 /** Takes the edge off anything bright. */
@@ -29,10 +31,14 @@ export class SoundEngine {
   private context: AudioContext | null = null
   private master: GainNode | null = null
   private rain: RainBed | null = null
+  private music: MoodBed | null = null
   private rainEnding: ReturnType<typeof setTimeout> | undefined
+  private musicEnding: ReturnType<typeof setTimeout> | undefined
   private resting: ReturnType<typeof setTimeout> | undefined
   private on = false
   private raining = false
+  private musicOn = false
+  private mood: MoodId = 'dew'
   private hidden = false
   private readonly createContext: () => AudioContext
 
@@ -51,6 +57,18 @@ export class SoundEngine {
     this.settle()
   }
 
+  setMusic(on: boolean): void {
+    this.musicOn = on
+    this.settle()
+  }
+
+  setMood(mood: MoodId): void {
+    if (this.mood === mood) return
+    this.mood = mood
+    this.stopMusicNow()
+    this.settle()
+  }
+
   /** Silent while the page is in the background. */
   setHidden(hidden: boolean): void {
     this.hidden = hidden
@@ -59,7 +77,7 @@ export class SoundEngine {
 
   /** Call from a click or key press. Resolves true once sound can be heard, or is not wanted. */
   async unlock(): Promise<boolean> {
-    if (!this.on) return true
+    if (!this.on && !this.musicOn) return true
     try {
       if (!this.context) this.build()
       // Started right here, inside the click; browsers ignore it if it comes any later.
@@ -118,6 +136,7 @@ export class SoundEngine {
     clearTimeout(this.resting)
     this.rain?.stop()
     this.rain = null
+    this.stopMusicNow()
     this.master?.disconnect()
     this.master = null
     void this.context?.close().catch(() => {})
@@ -140,7 +159,7 @@ export class SoundEngine {
   private settle(): void {
     const { context, master } = this
     if (!context || !master) return
-    const wanted = this.on && !this.hidden
+    const wanted = (this.on || this.musicOn) && !this.hidden
     clearTimeout(this.resting)
     if (wanted) void context.resume().catch(() => {})
     else this.resting = setTimeout(() => void context.suspend().catch(() => {}), 700)
@@ -148,6 +167,9 @@ export class SoundEngine {
 
     if (this.raining && this.on) this.startRain(context, master)
     else this.endRain(context)
+
+    if (this.musicOn) this.startMusic(context, master)
+    else this.endMusic(context)
   }
 
   private startRain(context: AudioContext, out: AudioNode): void {
@@ -166,6 +188,29 @@ export class SoundEngine {
       rain.stop()
       this.rain = null
     }, RAIN_FADE_S * 5000)
+  }
+
+  private startMusic(context: AudioContext, out: AudioNode): void {
+    clearTimeout(this.musicEnding)
+    this.music ??= createMoodBed(context, out, this.mood)
+    this.music.level.gain.setTargetAtTime(0.22, context.currentTime, 0.8)
+  }
+
+  private endMusic(context: AudioContext): void {
+    const { music } = this
+    if (!music) return
+    clearTimeout(this.musicEnding)
+    music.level.gain.setTargetAtTime(0, context.currentTime, 0.6)
+    this.musicEnding = setTimeout(() => {
+      music.stop()
+      if (this.music === music) this.music = null
+    }, 3000)
+  }
+
+  private stopMusicNow(): void {
+    clearTimeout(this.musicEnding)
+    this.music?.stop()
+    this.music = null
   }
 
   private audible(): { context: AudioContext; out: AudioNode } | null {

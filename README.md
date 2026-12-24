@@ -51,10 +51,13 @@ A new garden starts empty. The first visit opens with a short welcome: what the 
 metaphor behind the plants, and a few steps for planting, watering and leaving a note. Skip it if
 you already know the way.
 
-The small button next to the menu turns on **garden sounds**: soft rain while it rains, a drop when
-you water something or tap the pond, a wooden chime when you plant or walk to another zone. Sound is
-off until you turn it on. The choice is remembered, but after a reload the browser itself keeps the
-page silent until your first click or key press.
+The small button next to the menu turns on **garden sounds**: a drop when you water something or tap
+the pond, a wooden chime when you plant or walk to another zone. Sound is off until you turn it on.
+The choice is remembered, but after a reload the browser itself keeps the page silent until your
+first click or key press.
+
+The menu can also turn on **music**: a quiet looping mood. Choose Morning dew, Pond hush, or Evening
+lanterns, or turn the music off and keep the other garden sounds.
 
 The garden light follows the visitor's own timezone clock: morning from 5, afternoon from 12,
 golden hour from 17 and night from 20. After dark the butterflies rest and the fireflies come out.
@@ -132,7 +135,7 @@ src/
   hooks/
     useGarden.ts     everything the page can do: plant, water, rain, switch visitor
     useZone.ts       the zone being visited, kept in the address
-    useSound.ts      sound on or off, and the first click that browsers wait for
+    useSound.ts      sound and music on or off, and the first click that browsers wait for
   lib/
     types.ts         the shape of a plant, the weather and a visitor
     plantCatalog.ts  the 16 plants: names, groups, thirst, home zones
@@ -148,7 +151,8 @@ src/
     savedRows.ts     reads saved plants, old or new, and finds everyone a place
     device.ts        who this browser belongs to, guests, the simulated clock
     localStore.ts    JSON in localStorage, and tabs that wait for each other when they save
-    soundEngine.ts   rain, water drops and chimes, made with the Web Audio API
+    soundEngine.ts   rain, water drops, chimes and mood music, made with the Web Audio API
+    moodMusic.ts     the three looping moods
     timeOfDay.ts     which light belongs to which hour
     welcome.ts       whether this browser has seen the splash and the tutorial
     *.test.ts        tests for all of the above that has rules in it
@@ -159,7 +163,7 @@ src/
     wildlife/        koi, butterflies, fireflies, petals, bubbles
     plot/            scrolling: what is near the window, and keeping a place in view
     panel/           the panel for planting a seed or reading a tag
-    controls/        the corner menu, the sound button and the signposts
+    controls/        the corner menu, the sound button, music, and the signposts
 supabase/
   schema.sql         the shared garden: tables, and who may see and do what
 ```

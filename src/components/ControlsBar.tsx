@@ -1,9 +1,11 @@
 import { useCallback, useId, useRef, useState } from 'react'
+import type { MoodId } from '../lib/moodMusic.ts'
 import type { KeeperSignIn } from '../lib/keeper.ts'
 import { isSupabaseConfigured } from '../lib/supabase.ts'
 import type { Visitor } from '../lib/types.ts'
 import './controls/controls.css'
 import { KeeperUnlock } from './controls/KeeperUnlock.tsx'
+import { MusicPicker } from './controls/MusicPicker.tsx'
 import { SoundButton } from './controls/SoundButton.tsx'
 import { useDismiss } from './controls/useDismiss.ts'
 import { WoodSlice } from './controls/WoodSlice.tsx'
@@ -14,18 +16,26 @@ import { PaperSheet } from './panel/PaperSheet.tsx'
 export interface ControlsBarProps {
   me: Visitor
   soundOn: boolean
+  musicOn: boolean
+  mood: MoodId
   keeper: boolean
   onToggleSound: () => void
+  onToggleMusic: () => void
+  onMood: (mood: MoodId) => void
   onKeeperSignIn: (email: string, password: string) => Promise<KeeperSignIn>
   onKeeperSignOut: () => Promise<void>
 }
 
-/** Small corner menu: who is visiting, sound, and the keeper's way in. */
+/** Small corner menu: who is visiting, music, and the keeper's way in. */
 export function ControlsBar({
   me,
   soundOn,
+  musicOn,
+  mood,
   keeper,
   onToggleSound,
+  onToggleMusic,
+  onMood,
   onKeeperSignIn,
   onKeeperSignOut,
 }: ControlsBarProps) {
@@ -75,6 +85,9 @@ export function ControlsBar({
                 This browser remembers you. Each visitor can keep two plants, and water only their
                 own.
               </p>
+            </div>
+            <div className="menu__part">
+              <MusicPicker on={musicOn} mood={mood} onToggle={onToggleMusic} onMood={onMood} />
             </div>
             {/* A garden that stays in this browser has no other visitors, and no keeper. */}
             {isSupabaseConfigured() && (

@@ -152,8 +152,12 @@ export default function App() {
       <ControlsBar
         me={garden.me}
         soundOn={sound.on}
+        musicOn={sound.musicOn}
+        mood={sound.mood}
         keeper={keeper}
         onToggleSound={sound.toggle}
+        onToggleMusic={sound.toggleMusic}
+        onMood={sound.setMood}
         onKeeperSignIn={garden.signInKeeper}
         onKeeperSignOut={garden.signOutKeeper}
       />
