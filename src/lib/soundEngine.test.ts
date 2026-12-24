@@ -203,6 +203,39 @@ describe('rain', () => {
   })
 })
 
+describe('music', () => {
+  it('starts a looping mood when music is on, and can change it', async () => {
+    const { engine, context } = await createPlayingEngine()
+    engine.setMusic(true)
+    expect(context.oscillators.length).toBeGreaterThan(0)
+    const first = context.oscillators.length
+    engine.setMood('pond')
+    expect(context.oscillators.length).toBeGreaterThan(first)
+    engine.setMusic(false)
+    vi.advanceTimersByTime(4000)
+    expect(context.oscillators.some((voice) => voice.stop.mock.calls.length > 0)).toBe(true)
+  })
+
+  it('can play even when the other garden sounds are off', async () => {
+    const engine = createEngine()
+    engine.setMusic(true)
+    await engine.unlock()
+    expect(contexts).toHaveLength(1)
+    expect(contexts[0]!.oscillators.length).toBeGreaterThan(0)
+  })
+
+  it('keeps playing after the other garden sounds are turned off', async () => {
+    const { engine, context } = await createPlayingEngine()
+    engine.setMusic(true)
+    const playing = context.oscillators.length
+    engine.setOn(false)
+    expect(context.gains[0]!.gain.target).toBeGreaterThan(0)
+    expect(context.oscillators.length).toBe(playing)
+    engine.plink()
+    expect(context.oscillators.length).toBe(playing)
+  })
+})
+
 describe('leaving', () => {
   it('stops the rain, closes the device, and can start again', async () => {
     const { engine, context } = await createPlayingEngine()
