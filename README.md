@@ -68,9 +68,11 @@ is also where the keeper signs in to read every note.
 
 Without Supabase keys, the garden is saved in this browser's `localStorage`, and other tabs in the
 same browser keep up with it. Add the keys (see [Moving to Supabase](#moving-to-supabase)) and every
-visitor shares one garden, with live updates when someone plants, waters, or removes a plant. If
-the browser refuses to save, what you do lives in memory until the page closes. The garden tells you
-so when you plant something or change a note, and saves it after all as soon as the browser lets it.
+visitor shares one garden, with live updates when someone plants, waters, or removes a plant.
+
+If the browser refuses to save, a garden without keys lives in memory until the page closes, and is
+saved after all as soon as the browser lets it. In a shared garden the plants and notes stay, but the
+browser forgets which are yours. The garden tells you so when you plant something or change a note.
 
 ## How things grow and rest
 
@@ -259,8 +261,6 @@ new page is out. Nothing is lost in between. Whoever still has the old page open
 - **Plants from before there were accounts** still have the key their browser once made up. The first
   browser that comes back with that key gets them, and the key is worth nothing from then on. Before
   this change those keys, and the notes, could be read by anyone who knew where to look.
-- **Rain** can only be switched on for a garden in one browser. In the shared one it would need a
-  function of its own.
 
 Docs:
 [Anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous),

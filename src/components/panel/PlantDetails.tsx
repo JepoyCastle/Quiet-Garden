@@ -126,7 +126,7 @@ export function PlantDetails({
           </button>
         ) : (
           <p className="px-1 text-center text-[0.9375rem] leading-snug">
-            Only the person who planted this can water it.
+            You can only water plants that you planted.
           </p>
         )}
         {isMine &&

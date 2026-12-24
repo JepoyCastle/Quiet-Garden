@@ -60,23 +60,18 @@ export default function App() {
 
   // If a neighbour takes the spot while the form is open, say so: the form is about to vanish.
   const { say } = garden
-  const plantedHere = useRef<string | null>(null)
   const wasClaiming = useRef<string | null>(null)
   const claiming = selection?.kind === 'claim' ? selectedKey : null
   const taken = plantHere ? selectedKey : null
+  const takenByMe = plantHere?.ownerKey === garden.me.ownerKey
   useEffect(() => {
-    if (taken && wasClaiming.current === taken) {
-      if (plantedHere.current !== taken) say(new SpotTakenError().message)
-      plantedHere.current = null
-    }
+    if (taken && wasClaiming.current === taken && !takenByMe) say(new SpotTakenError().message)
     wasClaiming.current = claiming
-  }, [claiming, taken, say])
+  }, [claiming, taken, takenByMe, say])
 
   async function claimSpot(slot: Slot, input: NewPlant) {
-    plantedHere.current = slotKey(slot)
     const planted = await garden.claimSpot(slot, input)
     if (planted) soundEngine.chime()
-    else plantedHere.current = null
     return planted
   }
 

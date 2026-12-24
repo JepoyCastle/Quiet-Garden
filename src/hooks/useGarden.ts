@@ -19,7 +19,9 @@ import {
 } from '../lib/gardenRules.ts'
 import * as keeper from '../lib/keeper.ts'
 import type { KeeperSignIn } from '../lib/keeper.ts'
+import { slotKey } from '../lib/slots.ts'
 import { changeBetween, createGardenStorage, GardenError } from '../lib/storage.ts'
+import { isSupabaseConfigured } from '../lib/supabase.ts'
 import type { GardenSnapshot, Plant, PlantType, Slot, Visitor, Waterer } from '../lib/types.ts'
 import { canPlantMore, canWaterPlant, plantsOwnedBy } from '../lib/visitorRules.ts'
 
@@ -29,7 +31,9 @@ const TICK_MS = 30_000
 const NOT_REACHED = 'That did not reach the garden. Please try again.'
 const PLANTS_WAITING =
   'Your plants are safe, but not back in your hands yet. Trying again in a moment.'
-const NOT_SAVED = 'This browser is not saving the garden, so it only lasts until you close the page.'
+const NOT_SAVED = isSupabaseConfigured()
+  ? 'This browser will not remember which plants are yours once you close the page.'
+  : 'This browser is not saving the garden, so it only lasts until you close the page.'
 
 export interface NewPlant {
   ownerName: string
@@ -256,7 +260,11 @@ export function useGarden(): Garden {
       } catch (error) {
         if (error instanceof GardenError) {
           await refresh()
-          say(error.message)
+          // An answer can get lost after the seed is in the ground. Then it is their own plant that
+          // is in the way of the second try.
+          const here = snapshotRef.current?.plants.find((plant) => slotKey(plant) === slotKey(seed))
+          const isMine = here?.ownerKey === me.ownerKey
+          say(isMine ? 'Your plant is already growing here.' : error.message)
         } else {
           stale.current = true
           say(NOT_REACHED)

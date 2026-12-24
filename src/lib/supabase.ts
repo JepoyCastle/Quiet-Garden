@@ -35,7 +35,12 @@ export const keeperLine: SupabaseClient | null = openLine(KEEPER_KEY)
 function openLine(storageKey: string): SupabaseClient | null {
   if (!url || !anonKey) return null
   return createClient(url, anonKey, {
-    auth: { detectSessionInUrl, storageKey, storage: readableStorage() },
+    auth: {
+      detectSessionInUrl,
+      storageKey,
+      // The keeper can simply sign in again, so there the library may do without.
+      storage: storageKey === VISITOR_KEY ? readableStorage() : undefined,
+    },
     global: { fetch: carefulFetch },
   })
 }

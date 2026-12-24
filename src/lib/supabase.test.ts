@@ -119,9 +119,12 @@ describe('an account that has to be renewed', () => {
         init?.signal?.addEventListener('abort', () => reject(new Error('Too slow')))
       })
     })
-    const asked = page.supabase.rpc('garden_view').then(({ error }) => error)
+    const asked = page.supabase.from('weather').select().then(({ error }) => error)
     await vi.advanceTimersByTimeAsync(10)
     patience.abort()
+    // Nor does it ask a silent server again and again.
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(page.requests).toHaveBeenCalledTimes(1)
     expect(await asked).toBeTruthy()
   })
 

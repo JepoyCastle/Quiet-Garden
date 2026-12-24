@@ -10,7 +10,11 @@ const PATIENCE_MS = 15_000
  */
 export const carefulFetch: typeof fetch = async (input, init) => {
   const signal = init?.signal ?? AbortSignal.timeout(PATIENCE_MS)
-  const answer = await fetch(input, { ...init, signal })
+  // The library asks again after most failures, but not after an "abort". Without this a silent
+  // server would be asked four times, and the page would stay empty for over a minute.
+  const answer = await fetch(input, { ...init, signal }).catch((error: unknown) => {
+    throw signal.aborted ? new DOMException('No answer in time.', 'AbortError') : error
+  })
   const address = input instanceof Request ? input.url : String(input)
   if (!/\/auth\/v1\/(token|signup)\b/.test(address)) return answer
   if (answer.ok) return byThisClock(answer)
