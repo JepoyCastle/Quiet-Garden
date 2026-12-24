@@ -1,0 +1,43 @@
+.jar-bubbles {
+  pointer-events: none;
+}
+
+.jar-bubbles circle {
+  fill: rgb(240 249 245 / 0.55);
+  stroke: #f4faf5;
+  stroke-width: 1.1;
+  opacity: 0;
+  animation: jar-bubble var(--round) linear var(--head) infinite;
+}
+
+@keyframes jar-bubble {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+
+  8% {
+    opacity: 0.95;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.45, 0.1, 0.8, 0.9);
+  }
+
+  52% {
+    opacity: 0.95;
+    transform: translateY(-18px);
+  }
+
+  56%,
+  100% {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jar-bubbles circle {
+    animation: none;
+    opacity: 0.8;
+    transform: translateY(-9px);
+  }
+}

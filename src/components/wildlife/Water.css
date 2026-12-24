@@ -1,0 +1,164 @@
+/* Rings, light and bubbles. Every round is mostly rest, so only a few show at a time. */
+
+.ripple,
+.glint,
+.bubble {
+  position: absolute;
+  display: block;
+  translate: -50% -50%;
+}
+
+.ripple svg,
+.glint svg,
+.bubble svg {
+  display: block;
+  width: 100%;
+  max-width: none;
+  overflow: visible;
+}
+
+.ripple {
+  aspect-ratio: 200 / 112;
+}
+
+.ripple path {
+  fill: #eef6f1;
+}
+
+.ripple-slow {
+  opacity: 0;
+  animation: ripple-open var(--round) linear var(--head) infinite;
+}
+
+.ripple-rain {
+  opacity: 0;
+  animation: ripple-drop var(--round) linear var(--head) infinite;
+}
+
+.ripple-tap {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+@keyframes ripple-open {
+  0% {
+    opacity: 0;
+    transform: scale(0.06);
+    animation-timing-function: ease-out;
+  }
+
+  6% {
+    opacity: 0.62;
+    transform: scale(0.22);
+    animation-timing-function: cubic-bezier(0.2, 0.5, 0.6, 1);
+  }
+
+  46%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes ripple-drop {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.08);
+    animation-timing-function: ease-out;
+  }
+
+  62%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.glint {
+  opacity: 0;
+  animation: glint var(--round) ease-in-out var(--head) infinite;
+}
+
+.glint path {
+  fill: #ecf5ee;
+}
+
+.glint-bright path {
+  fill: #fbfef6;
+}
+
+@keyframes glint {
+  0% {
+    opacity: 0;
+    transform: translateX(-16%) scaleX(0.7);
+  }
+
+  30% {
+    opacity: 0.75;
+  }
+
+  62%,
+  100% {
+    opacity: 0;
+    transform: translateX(16%) scaleX(1);
+  }
+}
+
+.bubble {
+  opacity: 0;
+  translate: -50% 0;
+  animation: bubble-rise var(--round) linear var(--head) infinite;
+}
+
+.bubble-skin {
+  fill: rgb(236 246 244 / 0.42);
+  stroke: #f2f9f6;
+  stroke-width: 2.4;
+}
+
+@keyframes bubble-rise {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+    animation-timing-function: ease-out;
+  }
+
+  9% {
+    opacity: 0.9;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.45, 0.1, 0.8, 0.9);
+  }
+
+  58% {
+    opacity: 0.9;
+    transform: translateY(var(--rise)) scale(1.1);
+    animation-timing-function: ease-out;
+  }
+
+  61%,
+  100% {
+    opacity: 0;
+    transform: translateY(var(--rise)) scale(1.25);
+  }
+}
+
+/* Nothing moves: a ring or two and a few dabs of light lie on the water. */
+@media (prefers-reduced-motion: reduce) {
+  .ripple-slow,
+  .ripple-rain,
+  .glint {
+    animation: none;
+    opacity: 0.4;
+  }
+
+  .ripple-slow {
+    display: none;
+  }
+
+  .bubble {
+    animation: none;
+    opacity: 0.7;
+    transform: translateY(calc(var(--rise) * 0.6));
+  }
+}

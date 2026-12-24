@@ -1,0 +1,309 @@
+/* Palettes: one block per plant, then per mood. Shapes only ever refer to these names. */
+
+@property --sway {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --breath {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.plant-sprite {
+  display: block;
+  overflow: visible;
+  --ease: cubic-bezier(0.45, 0.05, 0.25, 1);
+  --ink: #4b4536;
+  --soil: #7a5c48;
+  --soil-light: #90705a;
+  --soil-deep: #5d4536;
+  transition:
+    --sway 1.6s ease,
+    --breath 1.6s ease;
+}
+
+.plant-sprite path {
+  transition:
+    d 1.6s var(--ease),
+    fill 1.6s ease,
+    stroke 1.6s ease;
+}
+
+/* The one contour line: same weight and round corners on every leaf, petal and pot. Painted
+   under the fill, so only its outer half (1.9 units) shows. */
+.ink {
+  stroke: var(--ink);
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.plant-body {
+  transition: opacity 1.6s ease;
+}
+
+.plant-sprite[data-mood='fresh'] {
+  --sway: 1.25;
+  --soil: #5f4637;
+  --soil-light: #745746;
+  --soil-deep: #46332a;
+}
+
+.plant-sprite[data-mood='dormant'] {
+  --sway: 0.25;
+  --breath: 1;
+  --soil: #a8927b;
+  --soil-light: #bfab95;
+  --soil-deep: #8c7864;
+}
+
+/* The pot keeps its line and colour; only the sleeper goes soft. */
+.plant-sprite[data-mood='dormant'] .plant-body {
+  --ink: #69644f;
+  opacity: 0.9;
+}
+
+/* Fern: sage greens */
+.plant-sprite[data-type='fern'] {
+  --husk: #9a7656;
+  --husk-light: #bd9a74;
+  --husk-deep: #785a41;
+  --leaf-light: #b9c795;
+  --leaf: #93a977;
+  --leaf-deep: #728d63;
+  --leaf-shade: #587355;
+}
+.plant-sprite[data-type='fern'][data-mood='fresh'] {
+  --leaf-light: #c9d79a;
+  --leaf: #9db878;
+  --leaf-deep: #759a62;
+  --leaf-shade: #567c55;
+}
+.plant-sprite[data-type='fern'][data-mood='dormant'] {
+  --husk: #a68a71;
+  --husk-light: #c5ad91;
+  --husk-deep: #87705b;
+  --leaf-light: #cbd3b1;
+  --leaf: #aab894;
+  --leaf-deep: #8a9d7e;
+  --leaf-shade: #73876f;
+}
+
+/* Succulent: blue-grey sage, terracotta tips, ochre bells */
+.plant-sprite[data-type='succulent'] {
+  --leaf-light: #c9d6bf;
+  --leaf: #a3b8a2;
+  --leaf-deep: #7f9a89;
+  --leaf-shade: #647f73;
+  --blush: #c98a72;
+  --stalk: #b88a6a;
+  --bell: #d39a55;
+  --bell-light: #e6bd82;
+  --bell-heart: #f0d9a0;
+}
+.plant-sprite[data-type='succulent'][data-mood='fresh'] {
+  --leaf-light: #d8e4c6;
+  --leaf: #aac4a7;
+  --leaf-deep: #80a38d;
+  --leaf-shade: #618475;
+  --blush: #d6836a;
+  --stalk: #c18a66;
+  --bell: #dfa04f;
+  --bell-light: #f0c784;
+  --bell-heart: #f8e4a8;
+}
+.plant-sprite[data-type='succulent'][data-mood='dormant'] {
+  --leaf-light: #d4dccb;
+  --leaf: #b4c2b2;
+  --leaf-deep: #92a698;
+  --leaf-shade: #7a8e81;
+  --blush: #c99d8a;
+  --stalk: #b5967e;
+  --bell: #cfa976;
+  --bell-light: #e0c49a;
+  --bell-heart: #e8d7ad;
+}
+
+/* Wildflower: terracotta poppies, dusty lavender cornflowers, cream and ochre daisies */
+.plant-sprite[data-type='wildflower'] {
+  --stem-light: #a7b985;
+  --stem: #829a68;
+  --stem-deep: #67805a;
+  --poppy-light: #d99a7d;
+  --poppy: #c57c5f;
+  --poppy-deep: #a86149;
+  --poppy-heart: #5a3c33;
+  --cornflower-light: #b9aed0;
+  --cornflower: #988bb6;
+  --cornflower-deep: #796d99;
+  --cornflower-heart: #5f5178;
+  --daisy-light: #f7efdc;
+  --daisy: #eadfc6;
+  --daisy-deep: #d3c6a9;
+  --daisy-heart: #d9ae52;
+  --daisy-heart-deep: #b3873b;
+  --husk-deep: #73573f;
+  --husk-light: #dcc8a4;
+}
+.plant-sprite[data-type='wildflower'][data-mood='fresh'] {
+  --stem-light: #b4c988;
+  --stem: #8aa76a;
+  --stem-deep: #698a5a;
+  --poppy-light: #e9a382;
+  --poppy: #d57d5b;
+  --poppy-deep: #b56045;
+  --cornflower-light: #c5b8e0;
+  --cornflower: #a292c8;
+  --cornflower-deep: #8071a8;
+  --daisy-light: #fff8e6;
+  --daisy: #f4e9cf;
+  --daisy-deep: #ddd0b2;
+  --daisy-heart: #e7b84f;
+  --daisy-heart-deep: #c19138;
+  --husk-light: #ebd9b6;
+}
+.plant-sprite[data-type='wildflower'][data-mood='dormant'] {
+  --stem-light: #bfc9a4;
+  --stem: #98a884;
+  --stem-deep: #7f9072;
+  --poppy-light: #dbb29d;
+  --poppy: #c89680;
+  --poppy-deep: #ae7c69;
+  --poppy-heart: #795d53;
+  --cornflower-light: #c7bfd6;
+  --cornflower: #a99fbe;
+  --cornflower-deep: #8e85a5;
+  --cornflower-heart: #7b708f;
+  --daisy-light: #f3ecdc;
+  --daisy: #e5dcc7;
+  --daisy-deep: #cec3ac;
+  --daisy-heart: #d6b877;
+  --daisy-heart-deep: #b79863;
+  --husk-deep: #856d58;
+  --husk-light: #d8c7ac;
+}
+
+/* Mushroom: terracotta caps on cream stems */
+.plant-sprite[data-type='mushroom'] {
+  --cap-light: #d3957a;
+  --cap: #bd755b;
+  --cap-deep: #9c5b47;
+  --spot: #f3e7d0;
+  --gill: #e9d6b5;
+  --gill-shade: #c8ab86;
+  --stalk: #f0e4cb;
+  --stalk-shade: #d3bf9d;
+}
+.plant-sprite[data-type='mushroom'][data-mood='fresh'] {
+  --cap-light: #e69a78;
+  --cap: #cf7152;
+  --cap-deep: #aa553e;
+  --spot: #fdf4e0;
+  --gill: #f1dfbd;
+  --gill-shade: #d0b088;
+  --stalk: #f9eed7;
+  --stalk-shade: #dcc9a7;
+}
+.plant-sprite[data-type='mushroom'][data-mood='dormant'] {
+  --cap-light: #d9b3a0;
+  --cap: #c39583;
+  --cap-deep: #a67b6b;
+  --spot: #f0e7d6;
+  --gill: #e2d3ba;
+  --gill-shade: #c4ae93;
+  --stalk: #eae0cc;
+  --stalk-shade: #cdbea3;
+}
+
+/* Little extras that come and go with the mood. */
+.plant-dew,
+.plant-dust,
+.plant-blanket {
+  opacity: 0;
+  transition:
+    opacity 1.2s ease,
+    transform 1.6s var(--ease);
+}
+
+.plant-blanket {
+  transform: translateY(-5px) rotate(24deg);
+}
+
+.plant-sprite[data-mood='fresh'] .plant-dew {
+  opacity: 1;
+  transition-delay: 0.5s;
+}
+
+.plant-sprite[data-mood='dormant'] .plant-dust {
+  opacity: 0.7;
+}
+
+.plant-sprite[data-mood='dormant'] .plant-blanket {
+  opacity: 1;
+  transform: none;
+}
+
+/* Awake plants sway in the wind; sleeping ones mostly just breathe. Every copy has its own
+   --phase and every layer its own pace, so no two move together. */
+.plant-sway {
+  animation: plant-sway 5.5s ease-in-out infinite alternate;
+  animation-delay: calc(var(--phase) * -11s);
+}
+.plant-sway-1 {
+  animation-duration: 6.4s;
+  animation-delay: calc(var(--phase) * -11s - 1.7s);
+}
+.plant-sway-2 {
+  animation-duration: 4.8s;
+  animation-delay: calc(var(--phase) * -11s - 3.1s);
+}
+
+.plant-sway-stiff {
+  --reach: 0.4;
+}
+
+/* A crown is lighter than the wood that carries it. */
+.plant-sway-stiff > .plant-sway {
+  --reach: 0.8;
+}
+
+@keyframes plant-sway {
+  from {
+    transform: rotate(calc(var(--sway) * var(--reach, 1) * -1.5deg));
+  }
+  to {
+    transform: rotate(calc(var(--sway) * var(--reach, 1) * 1.8deg))
+      scaleY(calc(1 + var(--breath) * 0.022));
+  }
+}
+
+.plant-growing {
+  animation: plant-grow 1.5s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+@keyframes plant-grow {
+  from {
+    transform: scale(0.62);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plant-sway,
+  .plant-growing {
+    animation: none;
+  }
+
+  .plant-sprite path {
+    transition: fill 0.4s ease;
+  }
+
+  .plant-dew,
+  .plant-dust,
+  .plant-blanket {
+    transition: opacity 0.4s ease;
+  }
+}

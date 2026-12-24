@@ -1,0 +1,62 @@
+/* A point without size, so it is moved and turned around the middle of the koi. */
+.koi {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.koi-art {
+  position: absolute;
+  width: calc(var(--u) * 140);
+  max-width: none;
+  height: calc(var(--u) * 80);
+  overflow: visible;
+  opacity: 0.74;
+  translate: -50% -50%;
+}
+
+.koi-rear {
+  transform-origin: 2px 0;
+  animation: koi-swing 1.15s ease-in-out infinite alternate;
+}
+
+/* The end of the tail trails behind the rest of the body. */
+.koi-tail {
+  --swing: 15deg;
+  transform-origin: -33px 0;
+  animation: koi-swing 1.15s ease-in-out -0.75s infinite alternate;
+}
+
+.koi-fin {
+  --swing: 8deg;
+  transform-origin: 18px 10px;
+  animation: koi-swing 2.3s ease-in-out infinite alternate;
+}
+
+.koi:nth-child(2) :is(.koi-rear, .koi-tail) {
+  animation-duration: 1.32s;
+}
+
+.koi:nth-child(3) :is(.koi-rear, .koi-tail) {
+  animation-duration: 1.24s;
+}
+
+@keyframes koi-swing {
+  from {
+    transform: rotate(calc(var(--swing, 8deg) * -1));
+  }
+
+  to {
+    transform: rotate(var(--swing, 8deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .koi-rear,
+  .koi-tail,
+  .koi-fin {
+    animation: none;
+  }
+}

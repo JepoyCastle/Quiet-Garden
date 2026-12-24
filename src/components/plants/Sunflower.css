@@ -1,0 +1,45 @@
+/* Sunflower: ochre petals around a warm brown heart, big sage leaves */
+.plant-sprite[data-type='sunflower'] {
+  --leaf-light: #aebf87;
+  --leaf: #8ba46c;
+  --leaf-deep: #698359;
+  --stem: #7b955f;
+  --petal-light: #f0c978;
+  --petal: #dfa94f;
+  --petal-deep: #c88f41;
+  --heart: #6b4632;
+  --heart-light: #94663f;
+  --heart-deep: #4f3429;
+  --seed: #d2a25c;
+  --husk: #4f443a;
+  --husk-light: #e6d8bc;
+}
+.plant-sprite[data-type='sunflower'][data-mood='fresh'] {
+  --leaf-light: #bbcf89;
+  --leaf: #93b26d;
+  --leaf-deep: #6c8d58;
+  --stem: #82a161;
+  --petal-light: #fad683;
+  --petal: #ebb24c;
+  --petal-deep: #d4963f;
+  --heart: #714630;
+  --heart-light: #a06c3f;
+  --seed: #e0ae60;
+  --husk: #453a32;
+  --husk-light: #f0e2c4;
+}
+.plant-sprite[data-type='sunflower'][data-mood='dormant'] {
+  --leaf-light: #c3cda8;
+  --leaf: #a0b18b;
+  --leaf-deep: #82967a;
+  --stem: #93a67f;
+  --petal-light: #ecd3a0;
+  --petal: #d9b67b;
+  --petal-deep: #bd9562;
+  --heart: #826555;
+  --heart-light: #a1805f;
+  --heart-deep: #6d564b;
+  --seed: #cdab7a;
+  --husk: #6a5f55;
+  --husk-light: #ddd0b8;
+}

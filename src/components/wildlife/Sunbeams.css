@@ -1,0 +1,65 @@
+.sunbeams,
+.dust {
+  position: absolute;
+  inset: 0;
+}
+
+/* The beams lean the way the sun stands: from the left in the morning, from the right at dusk. */
+.sunbeams {
+  top: 15%;
+  transform: skewX(24deg);
+  transform-origin: 50% 0;
+  transition: transform 2.5s ease;
+}
+
+.sunbeams[data-time='afternoon'] {
+  transform: skewX(8deg);
+}
+
+.sunbeams[data-time='golden'] {
+  --beam: 255 214 150;
+  transform: skewX(-26deg);
+}
+
+.sunbeam {
+  position: absolute;
+  top: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(var(--beam, 255 247 214) / 0.3) 14%,
+    rgb(var(--beam, 255 247 214) / 0.19) 48%,
+    transparent
+  );
+  animation: sunbeam var(--breath) ease-in-out var(--head) infinite alternate;
+}
+
+@keyframes sunbeam {
+  from {
+    opacity: calc(var(--bright) * 0.35);
+    transform: translateX(-14%);
+  }
+
+  to {
+    opacity: var(--bright);
+    transform: translateX(14%);
+  }
+}
+
+.dust .light {
+  --dim: 0.15;
+  --bright: 0.9;
+  background: #fff6d8;
+  box-shadow: 0 0 4px rgb(255 240 190 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sunbeams {
+    transition: none;
+  }
+
+  .sunbeam {
+    animation: none;
+    opacity: calc(var(--bright) * 0.7);
+  }
+}

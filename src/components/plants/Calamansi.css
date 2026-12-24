@@ -1,0 +1,47 @@
+/* Calamansi: glossy dark sage, fruit from green to ochre orange, cream blossom */
+.plant-sprite[data-type='calamansi'] {
+  --bark-light: #b39a7d;
+  --bark: #927860;
+  --leaf-gloss: #b4c994;
+  --leaf-light: #8fad78;
+  --leaf: #6d9065;
+  --leaf-deep: #527556;
+  --leaf-shade: #405f4a;
+  --unripe-light: #b9c77c;
+  --unripe: #93a95b;
+  --ripe-light: #efc27a;
+  --ripe: #d8954a;
+  --blossom: #f7efdc;
+  --blossom-heart: #dcb35d;
+  --husk-light: #f1e4c6;
+  --husk: #d9c49b;
+  --husk-deep: #a78c66;
+}
+.plant-sprite[data-type='calamansi'][data-mood='fresh'] {
+  --leaf-gloss: #cbdf9c;
+  --leaf-light: #98bd78;
+  --leaf: #6d9c64;
+  --leaf-deep: #4d7d55;
+  --leaf-shade: #396549;
+  --unripe-light: #c6d87c;
+  --unripe: #9aba58;
+  --ripe-light: #fbcd7c;
+  --ripe: #e79a43;
+  --blossom: #fff9ea;
+  --blossom-heart: #ebbd55;
+}
+.plant-sprite[data-type='calamansi'][data-mood='dormant'] {
+  --bark-light: #bba993;
+  --bark: #a08b78;
+  --leaf-gloss: #c3cfae;
+  --leaf-light: #a6b996;
+  --leaf: #8aa283;
+  --leaf-deep: #738b75;
+  --leaf-shade: #617868;
+  --unripe-light: #c5cd9c;
+  --unripe: #a7b480;
+  --ripe-light: #e8cb9b;
+  --ripe: #d3a673;
+  --blossom: #f1ebdb;
+  --blossom-heart: #d3b67d;
+}

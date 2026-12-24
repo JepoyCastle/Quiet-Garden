@@ -1,0 +1,8 @@
+.rain-overlay {
+  opacity: 0;
+  transition: opacity 1.5s ease;
+}
+
+.rain-overlay[data-raining] {
+  opacity: 1;
+}

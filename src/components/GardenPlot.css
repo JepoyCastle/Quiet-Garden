@@ -1,0 +1,462 @@
+/* ---- Fitting the plot ---- */
+
+/* One scene unit in pixels. Registered, so it is worked out once and not again inside a plant. */
+@property --u {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 1px;
+}
+@property --bar-px {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* How much of the window is left over on either side of the scene. */
+@property --spare {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+.garden-view {
+  container-type: size;
+  position: relative;
+  isolation: isolate;
+  z-index: 0;
+  height: 100%;
+  overflow: hidden;
+  outline: none;
+  transition: background-color 0.6s ease;
+}
+
+.garden-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(75 69 54 / 0.45) transparent;
+}
+
+/*
+ * As tall as the garden. The scene alone fits the window, except on small ones: there the plants
+ * would become tiny, so the scene fills the width instead and scrolls a little. Bands make it
+ * scroll everywhere.
+ */
+.garden-land {
+  --bar-px: var(--bar-space);
+  --room: calc(100cqh - var(--bar-space));
+  --full-width: calc(100cqw / var(--scene-w));
+  --u: min(var(--full-width), max(calc(var(--room) / var(--scene-h)), 0.46px));
+  --spare: calc((100cqw - var(--u) * var(--scene-w)) / 2);
+  /* Spare height goes mostly above the garden, where the title is. */
+  --top: max(0px, calc((var(--room) - var(--u) * var(--scene-h)) * 0.62));
+  position: relative;
+  overflow: hidden;
+  height: max(100cqh, calc(var(--top) + var(--u) * (var(--land-h) + var(--foot)) + var(--bar-space) + 12px));
+  animation: zone-arrive 0.6s ease-out;
+  transition: height 0.3s ease;
+}
+
+/* Room to scroll whatever a sheet covers into view. */
+.garden-land[data-covered] {
+  height: calc(max(100cqh, calc(var(--top) + var(--u) * (var(--land-h) + var(--foot)) + 12px)) + var(--covered));
+  transition: none;
+}
+
+.garden-frame {
+  position: absolute;
+  left: 50%;
+  top: var(--top);
+  width: calc(var(--u) * var(--scene-w));
+  height: calc(var(--u) * var(--land-h));
+  transform: translateX(-50%);
+}
+
+.garden-scene {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.garden-slots {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+@keyframes zone-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.garden-plant,
+.garden-gap {
+  position: absolute;
+}
+
+/* Puts the foot of the pot, (100, 232) of 200 x 240, on the spot. */
+.garden-plant {
+  container-type: inline-size;
+  aspect-ratio: 200 / 240;
+  /* Only the plant itself is touched, not the empty air around it. */
+  pointer-events: none;
+  transform: translate(-50%, -96.7%);
+}
+
+/* Out of sight, see useRestOutside. */
+.garden-plant[data-resting] * {
+  animation-play-state: paused;
+}
+
+/* Puts the middle of the marker, (75, 70) of 150 x 120, on the spot. */
+.garden-gap {
+  min-width: 44px;
+  aspect-ratio: 150 / 120;
+  transform: translate(-50%, -58%);
+}
+
+/* On a layer of its own, so plants swaying above never cause this big drawing to repaint. */
+.garden-ground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  will-change: transform;
+}
+
+/* A little paper tooth, so flat colour reads as paint. */
+.garden-ground::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .7' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .14 0 0 0 0 .22 0 0 0 0 .17 0 0 0 1.9 -.78'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* ---- Empty spots ---- */
+
+.empty-spot {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  aspect-ratio: 150 / 120;
+}
+
+/* A paper label that rises out of the soil when someone is about to plant. */
+.empty-spot-label {
+  position: absolute;
+  left: 50%;
+  bottom: 96%;
+  padding: 3px 10px 4px;
+  border-radius: 3px 4px 3px 5px;
+  background: #f7eeda;
+  box-shadow: 0 2px 5px rgb(36 56 43 / 0.28);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 8px) rotate(-1.5deg);
+  transition:
+    opacity 0.3s ease,
+    transform 0.4s cubic-bezier(0.3, 1.2, 0.5, 1);
+  pointer-events: none;
+}
+
+.empty-spot:focus-visible .empty-spot-label {
+  opacity: 1;
+  transform: translate(-50%, 0) rotate(-1.5deg);
+}
+
+/* Above whatever grows in front of it. */
+.garden-gap:is(:hover, :focus-within) {
+  z-index: 99999 !important;
+}
+
+/* Keyboard focus is drawn on the ground around the patch instead of as a box. */
+.empty-spot:focus-visible {
+  outline: none;
+}
+
+.empty-spot-halo {
+  display: none;
+  fill: none;
+  stroke: var(--color-mist);
+  stroke-width: 13;
+}
+
+.empty-spot:focus-visible .empty-spot-halo {
+  display: inline;
+}
+
+.empty-spot-ring {
+  fill: #f8e6b8;
+  fill-opacity: 0.24;
+  stroke: var(--color-mist);
+  stroke-width: 3;
+  opacity: 0;
+  transform: scale(0.86);
+  transform-origin: 75px 78px;
+  transition:
+    opacity 0.35s ease,
+    transform 0.45s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+
+.empty-spot-twig,
+.empty-spot-sprig {
+  transform-origin: 75px 72px;
+  transition:
+    opacity 0.25s ease,
+    transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+/* At rest only a short bare twig stands in the soil; its arms and leaves open when noticed. */
+.empty-spot-twig {
+  transform: rotate(5deg) scale(0.5, 0.46);
+}
+
+.empty-spot-sprig {
+  opacity: 0;
+  transform: scale(0.3, 0.8);
+}
+
+/* With no pointer to hover, the twig is already in leaf so it is clear that it can be tapped. */
+@media (hover: none), (pointer: coarse) {
+  .empty-spot-twig {
+    transform: scale(0.66);
+  }
+
+  .empty-spot-sprig {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Only where hovering is real, so a tap does not leave a label behind. */
+@media (hover: hover) {
+  .empty-spot:hover .empty-spot-label {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(-1.5deg);
+  }
+}
+
+.empty-spot[data-selected] .empty-spot-label {
+  opacity: 0;
+}
+
+.empty-spot:is(:hover, :focus-visible, [data-selected]) .empty-spot-ring {
+  opacity: 0.95;
+  transform: none;
+}
+
+.empty-spot:is(:hover, :focus-visible, [data-selected]) :is(.empty-spot-twig, .empty-spot-sprig) {
+  opacity: 1;
+  transform: none;
+}
+
+.empty-spot[data-selected] .empty-spot-ring {
+  fill-opacity: 0.34;
+  stroke-width: 4;
+}
+
+.empty-spot:focus-visible .empty-spot-ring {
+  stroke: var(--color-pine);
+  stroke-width: 5;
+  opacity: 1;
+}
+
+/* ---- Light over the garden ---- */
+
+/* Registered as colours so one light melts into the next instead of switching. */
+@property --tint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #fff;
+}
+@property --haze {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --sun {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --sun-x {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 8%;
+}
+
+.ambience,
+.ambience > div {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ambience {
+  overflow: hidden;
+  transition:
+    --tint 2.5s ease,
+    --haze 2.5s ease,
+    --sun 2.5s ease,
+    --sun-x 2.5s ease;
+}
+
+.ambience > div {
+  transition: opacity 2s ease;
+}
+
+.ambience[data-time='morning'] {
+  --tint: #fffefa;
+  --haze: rgb(232 238 224 / 0.42);
+  --sun: rgb(255 244 205 / 0.28);
+  --sun-x: 8%;
+}
+
+.ambience[data-time='afternoon'] {
+  --tint: #fff8e8;
+  --haze: rgb(250 246 224 / 0.12);
+  --sun: rgb(255 246 208 / 0.24);
+  --sun-x: 55%;
+}
+
+.ambience[data-time='golden'] {
+  --tint: #f3cba0;
+  --haze: rgb(246 196 140 / 0.42);
+  --sun: rgb(255 186 104 / 0.5);
+  --sun-x: 96%;
+}
+
+.ambience[data-time='night'] {
+  --tint: #8795c2;
+  --haze: rgb(44 56 98 / 0.5);
+  --sun: rgb(206 220 255 / 0.24);
+  --sun-x: 78%;
+}
+
+.ambience-tint {
+  background: var(--tint);
+  mix-blend-mode: multiply;
+}
+
+.ambience-glow {
+  background:
+    linear-gradient(to bottom, var(--haze), transparent 34%),
+    radial-gradient(90% 80% at var(--sun-x) 0%, var(--sun), transparent 72%);
+}
+
+.ambience-cool {
+  background: #93adba;
+  mix-blend-mode: multiply;
+  opacity: 0;
+}
+
+.ambience-mist {
+  background: linear-gradient(
+    to bottom,
+    rgb(214 226 228 / 0.36),
+    rgb(206 220 224 / 0.14) 38%,
+    rgb(206 220 224 / 0.06)
+  );
+  opacity: 0;
+}
+
+.ambience[data-raining] .ambience-glow {
+  opacity: 0.35;
+}
+
+.ambience[data-raining] .ambience-cool {
+  opacity: 0.68;
+}
+
+.ambience[data-raining] .ambience-mist {
+  opacity: 1;
+}
+
+/* Rain, evening and night veil everything a little, so the names on the tags are written darker. */
+:is([data-raining], [data-time='golden'], [data-time='night']) .plant-tag-name {
+  color: #0f1c14;
+}
+
+/* In the rain they also stand on paler wood. */
+[data-raining] .plant-tag-wood {
+  fill: #fff6e2;
+}
+
+[data-raining] .plant-tag-wood-shade {
+  fill: #f0dcb6;
+}
+
+/* It is dark enough already. */
+.ambience[data-raining][data-time='golden'] .ambience-cool {
+  opacity: 0.45;
+}
+
+.ambience[data-raining][data-time='night'] :is(.ambience-cool, .ambience-mist) {
+  opacity: 0.1;
+}
+
+.ambience[data-raining] .ambience-clouds,
+.ambience[data-time='night'] .ambience-clouds {
+  opacity: 0;
+}
+
+.cloud-shadow {
+  position: absolute;
+  top: 6%;
+  left: -70%;
+  width: 62%;
+  height: 74%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(36 60 52 / 0.1),
+    rgb(36 60 52 / 0.08) 30%,
+    rgb(36 60 52 / 0.035) 68%,
+    rgb(36 60 52 / 0)
+  );
+  animation: cloud-drift 110s linear infinite;
+}
+
+.cloud-shadow-late {
+  top: 34%;
+  width: 44%;
+  height: 56%;
+  animation-duration: 150s;
+  animation-delay: -70s;
+}
+
+@keyframes cloud-drift {
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-land {
+    animation: none;
+    transition: none;
+  }
+
+  .cloud-shadow {
+    display: none;
+  }
+
+  .ambience {
+    transition: none;
+  }
+
+  .empty-spot-label,
+  .empty-spot-ring,
+  .empty-spot-twig,
+  .empty-spot-sprig {
+    transition-duration: 0.01s;
+  }
+}

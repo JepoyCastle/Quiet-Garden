@@ -1,0 +1,104 @@
+.toast-region {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  padding-inline: 20px;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 30rem;
+  padding: 10px 20px 11px;
+  text-align: center;
+  line-height: 1.35;
+  text-wrap: balance;
+  filter: drop-shadow(2px 6px 6px rgb(36 56 43 / 0.25));
+  /* Ends hidden, which also takes the old message away from screen readers. */
+  /* NoticeToast sets how long. */
+  animation: toast 3.8s ease both;
+}
+
+@keyframes toast {
+  0% {
+    transform: translateY(12px);
+    opacity: 0;
+    visibility: visible;
+  }
+  6%,
+  92% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* Same timing without the movement. */
+@keyframes toast-still {
+  0%,
+  96% {
+    opacity: 1;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation-name: toast-still;
+  }
+}
+
+/*
+ * Speaks from the end of the window that has no signs: here from the top, below the title. That
+ * keeps it clear of open sheets and of the last row of plants. A notice about one plant says
+ * itself which end is free, see useGoTo.
+ */
+.toast {
+  align-self: flex-start;
+  margin-block: calc(78px + env(safe-area-inset-top)) calc(24px + var(--bar-space));
+}
+
+.toast[data-at='foot'],
+.toast[data-at='menu'] {
+  align-self: flex-end;
+}
+
+/* The menu hangs down from the top, so while it is open the signs are covered for a moment. */
+.toast[data-at='menu'] {
+  margin-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+/* The signs are at the top here. The same query as in zones.css. */
+@media (min-width: 1100px), (min-width: 640px) and (max-height: 520px) {
+  .toast {
+    margin-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .toast:not([data-at='top']) {
+    align-self: flex-end;
+  }
+
+  /* Beside the menu, which may reach all the way down. */
+  .toast[data-at='menu'] {
+    margin-right: 320px;
+  }
+}
+
+/* Beside a docked panel, centre on the part of the garden that is still in view. */
+@media (min-width: 768px), (min-width: 560px) and (orientation: landscape) {
+  :has(.tag-panel[data-open='true'][data-side='right']) > .toast-region {
+    right: calc(min(340px, 42vw) + 28px);
+  }
+
+  :has(.tag-panel[data-open='true'][data-side='left']) > .toast-region {
+    left: calc(min(340px, 42vw) + 28px);
+  }
+}

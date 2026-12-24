@@ -1,0 +1,62 @@
+/* Strawberry: clover-green leaves, cream flowers, plump red-terracotta berries */
+.plant-sprite[data-type='strawberry'] {
+  --leaf-light: #adc085;
+  --leaf: #849f69;
+  --leaf-deep: #66835a;
+  --leaf-shade: #54704f;
+  --stalk: #a6b07a;
+  --runner: #c08e72;
+  --calyx: #6f8a52;
+  --berry-light: #e39478;
+  --berry: #c75c48;
+  --berry-deep: #a44538;
+  --pip: #f3dcab;
+  --green-light: #f0ecca;
+  --green: #d8dba8;
+  --green-deep: #b5bd84;
+  --flower: #f8f0dd;
+  --flower-deep: #ddcfb1;
+  --flower-heart: #dbb052;
+  --seed: #c99f5e;
+  --seed-light: #ebcf96;
+}
+.plant-sprite[data-type='strawberry'][data-mood='fresh'] {
+  --leaf-light: #bcd187;
+  --leaf: #8cad6a;
+  --leaf-deep: #688e5a;
+  --leaf-shade: #53784e;
+  --stalk: #b2bf7a;
+  --runner: #ca9272;
+  --calyx: #72944f;
+  --berry-light: #f2a081;
+  --berry: #d85c45;
+  --berry-deep: #b14433;
+  --pip: #fce8b6;
+  --green-light: #f8f5d0;
+  --green: #e2e6aa;
+  --green-deep: #bfc985;
+  --flower: #fff9e8;
+  --flower-deep: #e7d9ba;
+  --flower-heart: #eaba4e;
+}
+.plant-sprite[data-type='strawberry'][data-mood='dormant'] {
+  --leaf-light: #c1ccaa;
+  --leaf: #9cad89;
+  --leaf-deep: #83977b;
+  --leaf-shade: #728670;
+  --stalk: #b5bb97;
+  --runner: #bf9f8c;
+  --calyx: #889a73;
+  --berry-light: #dbab99;
+  --berry: #c47f70;
+  --berry-deep: #a86b5f;
+  --pip: #ecddb9;
+  --green-light: #ebe8d2;
+  --green: #d6d8b8;
+  --green-deep: #bcc19d;
+  --flower: #f1ebdc;
+  --flower-deep: #d8cdb7;
+  --flower-heart: #d3b678;
+  --seed: #c1a274;
+  --seed-light: #e0caa0;
+}

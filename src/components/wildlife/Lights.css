@@ -1,0 +1,81 @@
+.light {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  animation:
+    light-across var(--across) ease-in-out var(--head) infinite alternate,
+    light-down var(--down) ease-in-out var(--head) infinite alternate,
+    light-blink var(--blink) ease-in-out var(--head) infinite;
+}
+
+/* Two properties, two rhythms: together they never draw the same line twice. */
+@keyframes light-across {
+  from {
+    translate: calc(var(--reach-x) * -1) 0;
+  }
+
+  to {
+    translate: var(--reach-x) 0;
+  }
+}
+
+@keyframes light-down {
+  from {
+    transform: translateY(calc(var(--reach-y) * -0.8));
+  }
+
+  to {
+    transform: translateY(calc(var(--reach-y) * 0.8));
+  }
+}
+
+@keyframes light-blink {
+  0%,
+  100% {
+    opacity: var(--dim, 0.12);
+  }
+
+  45%,
+  60% {
+    opacity: var(--bright, 1);
+  }
+}
+
+.pollen .light {
+  --dim: 0.25;
+  --bright: 0.75;
+  background: #fff4cf;
+  box-shadow: 0 0 5px rgb(255 240 190 / 0.7);
+}
+
+.firefly {
+  position: absolute;
+  transition: transform 2.2s cubic-bezier(0.35, 0, 0.3, 1);
+}
+
+.firefly[data-away] {
+  transition: transform 1s cubic-bezier(0.15, 0.6, 0.35, 1);
+}
+
+.fireflies .light {
+  background: radial-gradient(
+    closest-side,
+    #fffbd6 12%,
+    rgb(248 226 122 / 0.75) 24%,
+    rgb(240 206 92 / 0.24) 52%,
+    transparent
+  );
+}
+
+/* Only a handful at golden hour, the first ones out. */
+.fireflies[data-time='golden'] .firefly:not(:nth-child(3n + 2)) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light {
+    animation: none;
+    opacity: 0.6;
+  }
+}

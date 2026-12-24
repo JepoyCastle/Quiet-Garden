@@ -1,0 +1,45 @@
+/* Water lily: moss green pads, dusty rose and cream petals, an ochre heart */
+.plant-sprite[data-type='waterlily'] {
+  --pad-light: #a9b884;
+  --pad: #87a06c;
+  --pad-deep: #66835a;
+  --rose-light: #edcabd;
+  --rose: #d9a49a;
+  --rose-deep: #bd8080;
+  --cream-light: #faf2df;
+  --cream: #efe0c6;
+  --cream-deep: #dbc2a6;
+  --stamen: #dcaa4e;
+  --stamen-deep: #b5823b;
+  --ripple: #cfe0db;
+  --husk: #a07c58;
+  --husk-light: #c7a57a;
+}
+.plant-sprite[data-type='waterlily'][data-mood='fresh'] {
+  --pad-light: #b8c987;
+  --pad: #90ad6c;
+  --pad-deep: #698c59;
+  --rose-light: #f7d3c4;
+  --rose: #e5a99c;
+  --rose-deep: #c98283;
+  --cream-light: #fff9e8;
+  --cream: #f7e8cd;
+  --cream-deep: #e3c9ab;
+  --stamen: #e9b549;
+  --stamen-deep: #c28c39;
+}
+.plant-sprite[data-type='waterlily'][data-mood='dormant'] {
+  --pad-light: #bfc9a4;
+  --pad: #9caf89;
+  --pad-deep: #7f9676;
+  --rose-light: #ecd3ca;
+  --rose: #d8b2ab;
+  --rose-deep: #c09695;
+  --cream-light: #f5eede;
+  --cream: #e9ddc9;
+  --cream-deep: #d6c4ae;
+  --stamen: #d8b67a;
+  --stamen-deep: #b7965f;
+  --husk: #a98d71;
+  --husk-light: #c9b193;
+}

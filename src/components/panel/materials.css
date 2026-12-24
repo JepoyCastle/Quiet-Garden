@@ -1,0 +1,130 @@
+/*
+ * Small pieces of cut paper and wood used as buttons, fields and labels.
+ * The shape sits on a pseudo-element, so focus outlines on the element itself are never clipped.
+ */
+.cut {
+  --cut-fill: #f5edda;
+  --cut-side: #84623f;
+  position: relative;
+  isolation: isolate;
+  /* Only shapes the focus outline. */
+  border-radius: 9px;
+}
+
+.cut::before,
+.cut::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    9px 1px,
+    40% 0,
+    74% 1.5px,
+    calc(100% - 10px) 0.5px,
+    calc(100% - 4px) 2.5px,
+    calc(100% - 1px) 8px,
+    100% 50%,
+    calc(100% - 1.5px) calc(100% - 9px),
+    calc(100% - 4.5px) calc(100% - 3px),
+    calc(100% - 11px) 100%,
+    60% calc(100% - 1.5px),
+    24% 100%,
+    8px calc(100% - 1px),
+    3px calc(100% - 3.5px),
+    0 calc(100% - 10px),
+    1.5px 45%,
+    0.5px 9px,
+    3.5px 3px
+  );
+}
+
+.cut::before {
+  z-index: -1;
+  background: var(--cut-fill);
+  transition: background-color 160ms ease;
+}
+
+.cut::after {
+  z-index: -2;
+  background: var(--cut-side);
+  transform: translate(1px, 3px);
+}
+
+.cut-press {
+  transition: transform 90ms ease;
+}
+
+.cut-press:active {
+  transform: translate(0.5px, 2px);
+}
+
+.cut-press:active::after {
+  transform: translate(0.5px, 1px);
+}
+
+.cut-dew {
+  --cut-fill: var(--color-dew-deep);
+  --cut-side: #1c4252;
+  color: #f7f3e6;
+}
+
+.cut-dew:hover {
+  --cut-fill: #27586b;
+}
+
+.cut-moss {
+  --cut-fill: var(--color-moss);
+  --cut-side: #2f4429;
+  color: #f7f3e6;
+}
+
+.cut-moss:hover {
+  --cut-fill: #445f3d;
+}
+
+.cut-wood {
+  --cut-fill: #e2cdae;
+  --cut-side: #84623f;
+  color: var(--color-pine);
+}
+
+.cut-wood:hover {
+  --cut-fill: #ecdcc1;
+}
+
+/* Text fields are strips of paper slotted into the board. */
+.field {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-pine);
+  /* At least 16px, or phones zoom in when the field is focused. */
+  font-size: 1.0625rem;
+}
+
+.field::placeholder {
+  color: #6d6252;
+  opacity: 1;
+}
+
+.quiet-button {
+  min-height: 44px;
+  color: var(--color-pine);
+  text-decoration: underline;
+  text-decoration-color: rgb(36 56 43 / 0.45);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.quiet-button:hover {
+  text-decoration-color: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cut-press,
+  .cut::before {
+    transition: none;
+  }
+}

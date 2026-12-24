@@ -1,0 +1,60 @@
+/* Tomato: moss-green leaves, warm red-terracotta fruit, a straw-coloured cane */
+.plant-sprite[data-type='tomato'] {
+  --leaf-light: #a8bb82;
+  --leaf: #819b67;
+  --leaf-deep: #658059;
+  --stem: #93a56d;
+  --stem-deep: #738a5b;
+  --calyx: #5f7a4c;
+  --fruit-light: #e39c7c;
+  --fruit: #c9654a;
+  --fruit-deep: #a54b39;
+  --green-light: #d3d9a4;
+  --green: #b0bc78;
+  --green-deep: #8d9d5e;
+  --flower: #e5c063;
+  --flower-deep: #b98838;
+  --cane-light: #e6d6a8;
+  --cane: #cbb37f;
+  --cane-deep: #9a8055;
+  --tie: #efe2c4;
+  --seed: #d9c08f;
+  --seed-light: #f0e1bb;
+}
+.plant-sprite[data-type='tomato'][data-mood='fresh'] {
+  --leaf-light: #b7cb84;
+  --leaf: #89a868;
+  --leaf-deep: #678a59;
+  --stem: #9db36c;
+  --stem-deep: #769459;
+  --calyx: #5c8148;
+  --fruit-light: #f2a883;
+  --fruit: #d96547;
+  --fruit-deep: #b24a35;
+  --green-light: #dfe5a6;
+  --green: #b9c977;
+  --green-deep: #93a95c;
+  --flower: #f0cb62;
+  --flower-deep: #c79134;
+}
+.plant-sprite[data-type='tomato'][data-mood='dormant'] {
+  --leaf-light: #bec9a4;
+  --leaf: #9aaa86;
+  --leaf-deep: #82947a;
+  --stem: #a5b089;
+  --stem-deep: #8c9a78;
+  --calyx: #7a8b6b;
+  --fruit-light: #ddb09c;
+  --fruit: #c68772;
+  --fruit-deep: #a97060;
+  --green-light: #d5d9b7;
+  --green: #bac296;
+  --green-deep: #9da980;
+  --flower: #ddc588;
+  --flower-deep: #b89b68;
+  --cane-light: #e0d5b4;
+  --cane: #c8b78f;
+  --cane-deep: #a08d6c;
+  --seed: #d3c19d;
+  --seed-light: #e9dec2;
+}

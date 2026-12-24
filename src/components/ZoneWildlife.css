@@ -1,0 +1,42 @@
+/* Decoration only: nothing in these layers ever stands in the way of a click. */
+.wildlife,
+.wildlife * {
+  pointer-events: none;
+}
+
+.wildlife {
+  position: absolute;
+  inset: 0;
+}
+
+.wildlife[data-layer='sky'] {
+  overflow: hidden;
+}
+
+/* Creatures that come and go with the light and the weather. Those that are away stand still. */
+.wild-group {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 2.5s ease,
+    visibility 0s 2.5s;
+}
+
+.wild-group[data-out='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 2.5s ease;
+}
+
+.wild-group[data-out='false'] * {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wild-group,
+  .wild-group[data-out='true'] {
+    transition: opacity 0.4s ease;
+  }
+}

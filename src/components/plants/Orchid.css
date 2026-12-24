@@ -1,0 +1,55 @@
+/* Orchid: dusty lavender wings, cream sepals, a plum lip, cool sage leaves and silvery roots */
+.plant-sprite[data-type='orchid'] {
+  --leaf-light: #a6ba90;
+  --leaf: #7f9a76;
+  --leaf-deep: #5f7c62;
+  --stem: #87805a;
+  --stem-light: #aaa377;
+  --root: #c3c6ab;
+  --root-shade: #98a084;
+  --root-tip: #8fa870;
+  --wing-light: #d3c8e2;
+  --wing: #b5a7cd;
+  --wing-deep: #8f80ae;
+  --sepal: #f1e7d6;
+  --sepal-shade: #d9cbd2;
+  --lip: #9a6186;
+  --lip-light: #bd86a6;
+  --heart: #e2b75e;
+}
+.plant-sprite[data-type='orchid'][data-mood='fresh'] {
+  --leaf-light: #b0c893;
+  --leaf: #85a578;
+  --leaf-deep: #608463;
+  --stem: #8f8b5b;
+  --stem-light: #b5b07b;
+  --root: #cdd5b1;
+  --root-shade: #a0ad87;
+  --root-tip: #96b56f;
+  --wing-light: #e0d5f0;
+  --wing: #c1b1dd;
+  --wing-deep: #9887bd;
+  --sepal: #fbf2e1;
+  --sepal-shade: #e4d6de;
+  --lip: #a9668f;
+  --lip-light: #cd90b1;
+  --heart: #f0c35d;
+}
+.plant-sprite[data-type='orchid'][data-mood='dormant'] {
+  --leaf-light: #bac8a9;
+  --leaf: #97ab90;
+  --leaf-deep: #7b917c;
+  --stem: #9b9678;
+  --stem-light: #b5b090;
+  --root: #cbccb9;
+  --root-shade: #a9ae9a;
+  --root-tip: #a3b48c;
+  --wing-light: #d9d1e2;
+  --wing: #bfb5cf;
+  --wing-deep: #a095b5;
+  --sepal: #efe7da;
+  --sepal-shade: #dacfd3;
+  --lip: #a77f98;
+  --lip-light: #c19db1;
+  --heart: #dbbd84;
+}

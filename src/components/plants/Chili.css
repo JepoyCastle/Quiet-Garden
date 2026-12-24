@@ -1,0 +1,52 @@
+/* Chili: deep moss leaves, brick red and ochre peppers */
+.plant-sprite[data-type='chili'] {
+  --leaf-light: #a5b97f;
+  --leaf: #7c9863;
+  --leaf-deep: #627e56;
+  --stem: #82945f;
+  --calyx: #6c8450;
+  --red-light: #e08f74;
+  --red: #bf4f3e;
+  --ochre-light: #f0d08a;
+  --ochre: #d9a046;
+  --green-light: #e3e8b6;
+  --green: #bcc77e;
+  --flower: #f4ecd8;
+  --flower-heart: #a99bc0;
+  --seed-light: #f5e9c9;
+  --seed: #e2cc9c;
+  --seed-deep: #b9995f;
+}
+.plant-sprite[data-type='chili'][data-mood='fresh'] {
+  --leaf-light: #b4ca81;
+  --leaf: #83a563;
+  --leaf-deep: #648856;
+  --stem: #8aa15f;
+  --calyx: #6d8d4d;
+  --red-light: #f09c7d;
+  --red: #cf4f3b;
+  --ochre-light: #f9dc91;
+  --ochre: #e7ab43;
+  --green-light: #eef3b8;
+  --green: #c6d47c;
+  --flower: #fdf6e4;
+  --flower-heart: #b0a0cd;
+}
+.plant-sprite[data-type='chili'][data-mood='dormant'] {
+  --leaf-light: #bcc7a3;
+  --leaf: #95a785;
+  --leaf-deep: #7f927a;
+  --stem: #98a481;
+  --calyx: #869575;
+  --red-light: #d9a896;
+  --red: #bd7568;
+  --ochre-light: #e6d1a3;
+  --ochre: #cfab70;
+  --green-light: #dfe3c4;
+  --green: #bfc79c;
+  --flower: #eee8da;
+  --flower-heart: #b4abc2;
+  --seed-light: #ebe1c9;
+  --seed: #d8c7a6;
+  --seed-deep: #b6a07a;
+}

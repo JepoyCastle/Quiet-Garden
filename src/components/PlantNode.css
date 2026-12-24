@@ -1,0 +1,213 @@
+/*
+ * The button is only as tall as the plant has grown, so the soil behind a sprout can still be
+ * tapped. The drawing keeps its full 200 x 240 sheet, whatever the size of the button around it.
+ * cqw is one hundredth of the sheet's width, which is the width of the list item.
+ */
+.plant-node {
+  position: absolute;
+  inset: var(--clear) 9cqw -8cqw;
+  pointer-events: auto;
+  outline: none;
+  touch-action: manipulation;
+}
+
+.plant-node-sheet {
+  position: absolute;
+  left: -9cqw;
+  top: calc(var(--clear) * -1);
+  width: 100cqw;
+  height: 120cqw;
+  pointer-events: none;
+}
+
+.plant-node-art {
+  transition: transform 0.35s ease;
+}
+
+.plant-node:focus-visible .plant-node-art,
+.plant-node[data-selected] .plant-node-art {
+  transform: translateY(-2.5%);
+}
+
+/* Soft pool of light on the ground around the pot. */
+.plant-node-glow {
+  opacity: 0;
+  transform: scale(0.86);
+  transform-origin: 50% 96.7%;
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+
+.plant-node:focus-visible .plant-node-glow,
+.plant-node[data-selected] .plant-node-glow {
+  opacity: 1;
+  transform: none;
+}
+
+/* "Jump to my plant" landed here. */
+[data-found] .plant-node-glow {
+  animation: found-glow 1.5s ease-in-out 2;
+}
+
+@keyframes found-glow {
+  50% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The wooden tag: the owner's name, tied to the pot with twine. */
+.plant-tag {
+  left: 50%;
+  top: 92.5%;
+  /* Wide enough for most names, on small plants too. */
+  max-width: max(125cqw, min(96px, 150cqw));
+  /* In the middle of the pot, unless it would stick out of the window there. */
+  --shift: clamp(
+    calc(var(--overhang) - var(--spare) - var(--u) * var(--to-left)),
+    -50%,
+    calc(var(--u) * var(--to-right) + var(--spare) - 3px - 100%)
+  );
+  --overhang: 3px;
+  transform: translateX(var(--shift)) rotate(-1.6deg);
+  transition: transform 0.35s ease;
+  pointer-events: auto;
+}
+
+/* The ribbon hangs over the left end. */
+.plant-tag[data-mine] {
+  --overhang: 12px;
+}
+
+/* Lower on open water, where there is no pot to hang in front of. */
+.plant-node[data-afloat] .plant-tag {
+  top: 98%;
+}
+
+.plant-node:focus-visible .plant-tag,
+.plant-node[data-selected] .plant-tag {
+  transform: translateX(var(--shift)) rotate(-0.4deg);
+}
+
+.plant-tag-wood {
+  fill: #e0c9a4;
+  stroke: #4b4536;
+  stroke-width: 1.3px;
+  stroke-linejoin: round;
+  transition: fill 2s ease;
+}
+
+.plant-tag-wood-shade {
+  fill: #cfb28a;
+  transition: fill 2s ease;
+}
+
+.plant-tag-grain {
+  fill: #a98863;
+  opacity: 0.5;
+}
+
+/* Lamplit after dark, so the names stay readable under the night tint. */
+[data-time='night'] .plant-tag-wood {
+  fill: #fff4d8;
+}
+
+[data-time='night'] .plant-tag-wood-shade {
+  fill: #f6e2b6;
+}
+
+.plant-tag-name {
+  gap: 0.3em;
+  padding: 0.3em 0.75em 0.18em;
+  font-size: clamp(12px, 9.5cqw, 18px);
+  line-height: 1.25;
+}
+
+.plant-tag-name[data-long] {
+  font-size: clamp(11px, 7.6cqw, 15px);
+}
+
+/* Small plants on phones: spend the width on the name rather than on the wood around it. */
+@container (max-width: 104px) {
+  .plant-tag-name {
+    gap: 0.2em;
+    padding-inline: 0.5em 0.4em;
+    font-size: 11.5px;
+  }
+
+  .plant-tag-name[data-long] {
+    font-size: 11px;
+  }
+}
+
+/* Room for the ribbon. On small plants it is a little smaller and hangs further out instead. */
+.plant-tag-name[data-tied] {
+  padding-left: 1.35em;
+}
+
+.plant-tag-ribbon {
+  position: absolute;
+  top: -0.7em;
+  left: -0.75em;
+  width: 1.8em;
+  height: 1.7em;
+  overflow: visible;
+  font-size: clamp(12px, 9.5cqw, 18px);
+}
+
+@container (max-width: 104px) {
+  .plant-tag-name[data-tied] {
+    padding-left: 0.8em;
+  }
+
+  .plant-tag-ribbon {
+    top: -0.85em;
+    left: -0.9em;
+    width: 1.5em;
+    height: 1.42em;
+  }
+}
+
+/* On the smallest phones the name needs all the room. */
+@container (max-width: 68px) {
+  .plant-tag-mark {
+    display: none;
+  }
+}
+
+.plant-node:focus-visible .plant-tag {
+  border-radius: 5px;
+  outline: 3px solid var(--color-pine);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--color-mist);
+}
+
+/* Only where hovering is real, so a tap on a phone does not leave a plant half lit. */
+@media (hover: hover) {
+  .plant-node:hover .plant-node-art {
+    transform: translateY(-2.5%);
+  }
+
+  .plant-node:hover:not(:focus-visible, [data-selected]) .plant-node-glow {
+    opacity: 0.7;
+    transform: none;
+  }
+
+  .plant-node:hover .plant-tag {
+    transform: translateX(var(--shift)) rotate(-0.4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-found] .plant-node-glow {
+    opacity: 1;
+    animation: none;
+  }
+
+  .plant-node-art,
+  .plant-node-glow,
+  .plant-tag {
+    transition: opacity 0.2s ease;
+  }
+}

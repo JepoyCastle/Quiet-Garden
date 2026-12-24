@@ -1,0 +1,302 @@
+/*
+ * The signs to the five zones. The strip at the foot is the plain case; its height is what
+ * --bar-space in index.css keeps free. Where there is room beside the title they move to the top.
+ */
+.zones {
+  position: fixed;
+  z-index: 20;
+  inset: auto env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  padding: 0 6px calc(9px + env(safe-area-inset-bottom));
+  container: zones / inline-size;
+  pointer-events: none;
+}
+
+/* Mist along the foot, so plants scrolling by do not show between the signs. */
+.zones::before {
+  content: '';
+  position: absolute;
+  inset: -22px 0 0;
+  z-index: -1;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--haze-now) 72%, transparent) 45%,
+    color-mix(in srgb, var(--haze-now) 86%, transparent)
+  );
+}
+
+/* Plants reached with the keyboard stop clear of the title and the signs. */
+.garden-scroll {
+  scroll-padding-block: 84px calc(var(--bar-space) + 26px);
+}
+
+.zones__row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.zones__signs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.zones__signs > li {
+  flex: 1;
+  min-width: 44px;
+}
+
+/* ---- One sign ---- */
+
+.zone-sign {
+  display: grid;
+  grid-template: 'icon' 28px 'name' auto / 100%;
+  justify-items: center;
+  align-content: center;
+  row-gap: 2px;
+  width: 100%;
+  min-height: 56px;
+  padding: 4px 0 6px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+/* A few lines of grain, stretched along the plank. */
+.zone-sign.cut::before {
+  background: var(--grain) 0 0 / 100% 100% no-repeat var(--cut-fill);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50' preserveAspectRatio='none'%3E%3Cpath d='M0 9C22 6 40 12 62 8S90 9 100 7M0 20C14 22 24 17 38 19M70 24C82 20 90 23 100 21M0 41C26 38 44 45 68 41S92 43 100 41M22 32C36 29 52 34 66 31' fill='none' stroke='%237a5a3e' stroke-opacity='.2' stroke-width='1.3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+
+.zone-icon {
+  grid-area: icon;
+  width: 28px;
+  height: 28px;
+}
+
+.zone-sign__name {
+  grid-area: name;
+}
+
+.zone-sign__name--full {
+  display: none;
+}
+
+/* A dab of paper tucked against the picture. */
+.zone-sign__count {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + var(--count-shift, 17px));
+  translate: -50%;
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 8px 7px 9px 6px;
+  background: #f8f0de;
+  /* Cuts the dab free of the picture behind it. */
+  box-shadow: 0 0 0 1.5px var(--cut-fill);
+  color: var(--color-soil-deep);
+  font-size: 0.6875rem;
+  line-height: 14px;
+  text-align: center;
+}
+
+/* Where you are: a mossy sign whose edge points at the garden. */
+.zone-sign[aria-current] {
+  --cut-fill: var(--color-moss);
+  --cut-side: #2f4429;
+  color: #f7f3e6;
+  font-weight: 700;
+}
+
+.zone-sign[aria-current]::before,
+.zone-sign[aria-current]::after {
+  inset: -7px 0 0;
+  clip-path: polygon(
+    9px 8px,
+    calc(50% - 9px) 7px,
+    50% 0,
+    calc(50% + 8px) 7.5px,
+    calc(100% - 10px) 7.5px,
+    calc(100% - 4px) 9.5px,
+    calc(100% - 1px) 15px,
+    100% 50%,
+    calc(100% - 1.5px) calc(100% - 9px),
+    calc(100% - 4.5px) calc(100% - 3px),
+    calc(100% - 11px) 100%,
+    60% calc(100% - 1.5px),
+    24% 100%,
+    8px calc(100% - 1px),
+    3px calc(100% - 3.5px),
+    0 calc(100% - 10px),
+    1.5px 45%,
+    0.5px 16px,
+    3.5px 10px
+  );
+}
+
+/* ---- Back to your own plant ---- */
+
+.my-plant {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-content: center;
+  width: 46px;
+  min-height: 56px;
+  color: var(--color-moss);
+  pointer-events: auto;
+}
+
+.my-plant:hover {
+  --cut-fill: #fffaf0;
+}
+
+.my-plant__label {
+  display: none;
+  color: var(--color-pine);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.zone-sign:focus-visible,
+.my-plant:focus-visible {
+  z-index: 1;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-mist);
+}
+
+[data-time='night'] .zones :focus-visible {
+  outline-color: #eef0e4;
+  box-shadow: 0 0 0 2px var(--color-pine);
+}
+
+/* ---- The narrowest phones ---- */
+
+@container zones (max-width: 339px) {
+  .zone-sign {
+    --count-shift: 12px;
+    font-size: 0.6875rem;
+  }
+
+  .zones__signs {
+    gap: 3px;
+  }
+
+  .my-plant {
+    width: 44px;
+  }
+}
+
+/* ---- With more room ---- */
+
+@container zones (min-width: 540px) {
+  .zones__signs,
+  .zones__signs > li {
+    flex: none;
+  }
+
+  .zones__signs {
+    gap: 6px;
+  }
+
+  .zone-sign {
+    min-width: 62px;
+    padding-inline: 8px;
+  }
+}
+
+@container zones (min-width: 640px) {
+  .zone-sign {
+    --count-shift: 21px;
+    font-size: 0.8125rem;
+  }
+
+  .zone-sign__name--full {
+    display: block;
+  }
+
+  .zone-sign__name--short {
+    display: none;
+  }
+
+  .my-plant {
+    row-gap: 3px;
+    width: auto;
+    padding: 5px 9px 6px;
+  }
+
+  .my-plant__label {
+    display: block;
+  }
+}
+
+/* ---- Between the title and the menu ---- */
+
+@media (min-width: 1100px), (min-width: 640px) and (max-height: 520px) {
+  .zones {
+    inset: calc(14px + env(safe-area-inset-top)) 276px auto;
+    padding: 0;
+  }
+
+  .zones::before {
+    display: none;
+  }
+
+  /* Keeps the corner to its side of the signs; a long name wraps instead. */
+  .corner {
+    max-width: 260px;
+  }
+
+  .corner > button {
+    flex: none;
+  }
+
+  .zone-sign[aria-current]::before,
+  .zone-sign[aria-current]::after {
+    inset: 0 0 -7px;
+    clip-path: polygon(
+      9px 1px,
+      40% 0,
+      74% 1.5px,
+      calc(100% - 10px) 0.5px,
+      calc(100% - 4px) 2.5px,
+      calc(100% - 1px) 8px,
+      100% 50%,
+      calc(100% - 1.5px) calc(100% - 16px),
+      calc(100% - 4.5px) calc(100% - 10px),
+      calc(100% - 11px) calc(100% - 7px),
+      calc(50% + 9px) calc(100% - 8px),
+      50% 100%,
+      calc(50% - 8px) calc(100% - 7.5px),
+      24% calc(100% - 7px),
+      8px calc(100% - 8px),
+      3px calc(100% - 10.5px),
+      0 calc(100% - 17px),
+      1.5px 45%,
+      0.5px 9px,
+      3.5px 3px
+    );
+  }
+}
+
+/* A phone on its side: the title gives up some of the row. */
+@media (min-width: 640px) and (max-height: 520px) {
+  .zones {
+    inset: calc(8px + env(safe-area-inset-top)) calc(240px + env(safe-area-inset-right)) auto
+      calc(116px + env(safe-area-inset-left));
+  }
+
+  .corner {
+    max-width: 220px;
+  }
+}
+
+/* A sheet covers the foot of an upright phone; signs nobody can see should not take the focus. */
+@media (max-width: 559px), (max-width: 767px) and (orientation: portrait) {
+  :has(> .tag-panel[data-open='true']) > .zones {
+    visibility: hidden;
+    transition: visibility 0s 300ms;
+  }
+}

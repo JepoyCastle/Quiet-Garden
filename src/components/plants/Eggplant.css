@@ -1,0 +1,55 @@
+/* Eggplant: soft grey-green leaves with mauve veins, dusty purple fruit, lavender flowers */
+.plant-sprite[data-type='eggplant'] {
+  --leaf-light: #b3c298;
+  --leaf: #8da47c;
+  --leaf-deep: #6f896b;
+  --vein: #a294a5;
+  --stem-light: #a899a4;
+  --stem: #857a83;
+  --calyx-light: #a3ae7c;
+  --calyx: #7b8a5e;
+  --fruit-light: #ad99bb;
+  --fruit: #7a648c;
+  --fruit-deep: #604d74;
+  --flower-light: #dbd0e8;
+  --flower: #b7a5cf;
+  --flower-heart: #dfb257;
+  --seed-light: #ecd9b0;
+  --seed: #cfae7e;
+  --seed-deep: #a98660;
+}
+.plant-sprite[data-type='eggplant'][data-mood='fresh'] {
+  --leaf-light: #c1d29a;
+  --leaf: #95b17d;
+  --leaf-deep: #71936c;
+  --vein: #a996b4;
+  --stem-light: #b09cb0;
+  --stem: #89798c;
+  --calyx-light: #adbd7b;
+  --calyx: #80965d;
+  --fruit-light: #bba4d3;
+  --fruit: #80659d;
+  --fruit-deep: #624c82;
+  --flower-light: #e8ddf4;
+  --flower: #c3aedd;
+  --flower-heart: #ecbc53;
+}
+.plant-sprite[data-type='eggplant'][data-mood='dormant'] {
+  --leaf-light: #c4ceb3;
+  --leaf: #a4b299;
+  --leaf-deep: #8a9b87;
+  --vein: #b1a7b1;
+  --stem-light: #b5abb1;
+  --stem: #988f95;
+  --calyx-light: #b3ba98;
+  --calyx: #939e7c;
+  --fruit-light: #bcafc9;
+  --fruit: #927fa3;
+  --fruit-deep: #7a6a8d;
+  --flower-light: #ddd5e5;
+  --flower: #c1b5d1;
+  --flower-heart: #d8b87c;
+  --seed-light: #e4d6b9;
+  --seed: #c8b190;
+  --seed-deep: #ab9374;
+}

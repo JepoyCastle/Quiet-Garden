@@ -1,0 +1,52 @@
+.plant-flurry {
+  pointer-events: none;
+}
+
+.flurry-across {
+  animation: flurry-across var(--seconds) cubic-bezier(0.2, 0.7, 0.5, 1) both;
+}
+
+.flurry-fall {
+  animation: flurry-fall var(--seconds) linear both;
+}
+
+.flurry-piece {
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+@keyframes flurry-across {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+
+  8%,
+  62% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(var(--across));
+  }
+}
+
+/* A little hop up, a moment of hanging in the air, and then slowly down. */
+@keyframes flurry-fall {
+  0% {
+    transform: scale(0.4);
+    animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1);
+  }
+
+  34% {
+    transform: translateY(var(--up)) rotate(calc(var(--turn) * 0.4));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.9);
+  }
+
+  100% {
+    transform: translateY(var(--down)) rotate(var(--turn));
+  }
+}

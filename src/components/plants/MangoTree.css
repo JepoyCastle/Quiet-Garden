@@ -1,0 +1,58 @@
+/* Mango: long moss-green leaves, young ones blush terracotta, ochre fruit with a rosy cheek */
+.plant-sprite[data-type='mango_tree'] {
+  --bark-light: #a58d73;
+  --bark: #836b56;
+  --bark-deep: #64503f;
+  --leaf-light: #b3bf7e;
+  --leaf: #8ba163;
+  --leaf-deep: #6b8653;
+  --leaf-shade: #526d4a;
+  --flush-light: #e0ab8d;
+  --flush: #c98468;
+  --flush-deep: #a8644e;
+  --stalk: #8c9a5c;
+  --unripe-light: #bccb86;
+  --unripe: #97ad66;
+  --unripe-cheek: #819a5c;
+  --ripe-light: #f1d08a;
+  --ripe: #dda850;
+  --ripe-cheek: #cf7d62;
+  --husk-light: #ecd9b0;
+  --husk: #d1b483;
+  --husk-deep: #a3835a;
+}
+.plant-sprite[data-type='mango_tree'][data-mood='fresh'] {
+  --leaf-light: #c3d27e;
+  --leaf: #93b05f;
+  --leaf-deep: #6c9150;
+  --leaf-shade: #4e7348;
+  --flush-light: #ebb494;
+  --flush: #d2886b;
+  --flush-deep: #b1674f;
+  --stalk: #96a859;
+  --unripe-light: #c9db87;
+  --unripe: #9dba61;
+  --unripe-cheek: #84a556;
+  --ripe-light: #fbdb8c;
+  --ripe: #ecb04a;
+  --ripe-cheek: #de7d5f;
+}
+.plant-sprite[data-type='mango_tree'][data-mood='dormant'] {
+  --bark-light: #b09f8b;
+  --bark: #958270;
+  --bark-deep: #79685a;
+  --leaf-light: #c3caa3;
+  --leaf: #a2b18a;
+  --leaf-deep: #88997b;
+  --leaf-shade: #728670;
+  --flush-light: #dcb9a5;
+  --flush: #c89b87;
+  --flush-deep: #ac7f6e;
+  --stalk: #a0a87f;
+  --unripe-light: #c7d0a4;
+  --unripe: #aab787;
+  --unripe-cheek: #97a77e;
+  --ripe-light: #e9d3a3;
+  --ripe: #d6b278;
+  --ripe-cheek: #c9937f;
+}

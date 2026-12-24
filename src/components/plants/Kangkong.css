@@ -1,0 +1,37 @@
+/* Kangkong: fresh leafy greens on pale hollow stems, near-white flowers with a mauve throat */
+.plant-sprite[data-type='kangkong'] {
+  --leaf-light: #b1c986;
+  --leaf: #87a86b;
+  --leaf-deep: #6a8d5e;
+  --stem-light: #dbe4b2;
+  --stem: #b3c485;
+  --stem-deep: #8aa267;
+  --flower-light: #fbf6ee;
+  --flower: #e9dfe6;
+  --flower-deep: #c9bdc9;
+  --flower-heart: #a386ab;
+}
+.plant-sprite[data-type='kangkong'][data-mood='fresh'] {
+  --leaf-light: #bfd988;
+  --leaf: #8fb56c;
+  --leaf-deep: #6c975e;
+  --stem-light: #e6efb6;
+  --stem: #bdd185;
+  --stem-deep: #90ad66;
+  --flower-light: #fffaf2;
+  --flower: #f2e8f0;
+  --flower-deep: #d3c6d5;
+  --flower-heart: #ad8cb9;
+}
+.plant-sprite[data-type='kangkong'][data-mood='dormant'] {
+  --leaf-light: #c5d2ab;
+  --leaf: #a0b48d;
+  --leaf-deep: #87a07e;
+  --stem-light: #dce2c3;
+  --stem: #bfcaa0;
+  --stem-deep: #9dad85;
+  --flower-light: #f4f0ea;
+  --flower: #e4dde2;
+  --flower-deep: #cac1c9;
+  --flower-heart: #b19fb6;
+}

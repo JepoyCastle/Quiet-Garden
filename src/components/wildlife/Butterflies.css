@@ -1,0 +1,56 @@
+.butterfly {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.butterfly-art {
+  position: absolute;
+  width: max(calc(var(--u) * 54), 27px);
+  max-width: none;
+  aspect-ratio: 100 / 80;
+  overflow: visible;
+  translate: -50% -50%;
+}
+
+.butterfly-ink {
+  fill: #4b4536;
+  stroke: #4b4536;
+  stroke-width: 4.4;
+  stroke-linejoin: round;
+}
+
+.butterfly-feeler {
+  fill: none;
+  stroke: #5d5344;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.butterfly-wings {
+  transform-origin: 0 0;
+  animation: butterfly-beat 0.3s ease-in-out infinite alternate;
+}
+
+.butterfly:nth-child(2) .butterfly-wings {
+  animation-duration: 0.34s;
+}
+
+@keyframes butterfly-beat {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0.34);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .butterfly-wings {
+    animation: none;
+    transform: scaleX(0.82);
+  }
+}

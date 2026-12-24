@@ -1,0 +1,124 @@
+/*
+ * Splash follows the PlantSprite beside it, so drops land on that plant's leaves and soil.
+ * --canopy is how high the leaves reach above the soil and is set, like the soil line, by the
+ * component; --spread is how wide they are.
+ */
+.plant-splash {
+  --spread: 0.7;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+.plant-sprite[data-stage='0'] ~ .plant-splash {
+  --spread: 0.45;
+}
+.plant-sprite[data-stage='1'] ~ .plant-splash {
+  --spread: 0.5;
+}
+.plant-sprite[data-stage='2'] ~ .plant-splash {
+  --spread: 0.75;
+}
+.plant-sprite[data-stage='3'] ~ .plant-splash {
+  --spread: 1;
+}
+
+.splash-target {
+  transform: translate(
+    calc(100px + var(--spread) * var(--x)),
+    calc(var(--soil-y) - var(--canopy) * var(--height) + var(--y))
+  );
+}
+
+.splash-drop,
+.splash-bead,
+.splash-ring {
+  opacity: 0;
+  animation-duration: 0.42s;
+  animation-delay: var(--at);
+  animation-fill-mode: both;
+}
+
+.splash-drop {
+  animation-name: splash-fall;
+  animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+
+.splash-bead {
+  animation-name: splash-hop;
+  animation-timing-function: linear;
+}
+
+.splash-ring {
+  animation-name: splash-ripple;
+  animation-duration: 0.55s;
+  animation-timing-function: ease-out;
+}
+
+@keyframes splash-fall {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--from));
+  }
+  25% {
+    opacity: 0.95;
+  }
+  94% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+/* A little arc: up and out, then down. */
+@keyframes splash-hop {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  10% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.55), calc(var(--dy) * -1));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), 2px);
+  }
+}
+
+@keyframes splash-ripple {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.15);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-bead,
+  .splash-ring {
+    display: none;
+  }
+
+  .splash-drop {
+    animation: splash-glimmer 0.9s ease both;
+  }
+
+  @keyframes splash-glimmer {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    35%,
+    60% {
+      opacity: 0.9;
+    }
+  }
+}

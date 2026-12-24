@@ -1,0 +1,40 @@
+/* Daisy: cream petals that blush underneath, ochre hearts, a cushion of soft green */
+.plant-sprite[data-type='daisy'] {
+  --leaf-light: #b3c18c;
+  --leaf: #8fa66f;
+  --leaf-deep: #6d875b;
+  --petal-light: #fbf4e2;
+  --petal: #f0e5cc;
+  --petal-deep: #dccbad;
+  --blush: #dfb3a6;
+  --heart: #dcae4f;
+  --heart-deep: #b7863a;
+  --husk: #a88760;
+  --husk-light: #d2b48a;
+}
+.plant-sprite[data-type='daisy'][data-mood='fresh'] {
+  --leaf-light: #c0d08e;
+  --leaf: #97b470;
+  --leaf-deep: #6f915a;
+  --petal-light: #fffaea;
+  --petal: #f8edd4;
+  --petal-deep: #e5d5b6;
+  --blush: #ebb9a9;
+  --heart: #ebb94c;
+  --heart-deep: #c49036;
+  --husk: #b28d62;
+  --husk-light: #dfbf92;
+}
+.plant-sprite[data-type='daisy'][data-mood='dormant'] {
+  --leaf-light: #c5ceab;
+  --leaf: #a4b38d;
+  --leaf-deep: #86997a;
+  --petal-light: #f6eedf;
+  --petal: #eadfcb;
+  --petal-deep: #dfc5b5;
+  --blush: #dcbdb2;
+  --heart: #d7b97b;
+  --heart-deep: #b99a66;
+  --husk: #ae977a;
+  --husk-light: #cfb999;
+}

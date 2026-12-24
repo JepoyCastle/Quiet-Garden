@@ -1,0 +1,92 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Misty sage greens, damp soil and weathered wood. */
+  --color-mist: #dfe8dc;
+  --color-meadow: #a9bfa0;
+  --color-grass: #8aa67e;
+  --color-moss: #4f6b47;
+  --color-pine: #24382b;
+  --color-soil: #6b5042;
+  --color-soil-deep: #4a372f;
+  --color-wood: #c9a983;
+  --color-wood-light: #dcc3a1;
+  --color-wood-dark: #7a5a3e;
+  --color-stone: #b9bdb1;
+  --color-dew: #7fb3c4;
+  --color-dew-deep: #2f6478;
+
+  --font-sans: 'Averia Sans Libre', ui-rounded, system-ui, sans-serif;
+  --font-display: 'Averia Serif Libre', Georgia, serif;
+  --font-hand: 'Kalam', 'Segoe Print', cursive;
+}
+
+/* Room kept free at the foot of the window for the zone switcher. */
+:root {
+  --bar-space: calc(76px + env(safe-area-inset-bottom));
+}
+
+/*
+ * The haze that gathers behind the title and the signs takes on the light of the hour. Registered
+ * as a colour, so that it melts from one into the next like the light itself.
+ */
+@property --haze-now {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(223 232 220);
+}
+
+:root {
+  --haze-of-the-hour: rgb(223 232 220);
+}
+
+[data-time='golden'] {
+  --haze-of-the-hour: rgb(238 205 160);
+}
+
+[data-time='golden']:has(> .garden-view[data-raining]) {
+  --haze-of-the-hour: rgb(200 187 156);
+}
+
+[data-time='night'] {
+  --haze-of-the-hour: rgb(52 64 102);
+}
+
+.garden-title,
+.zones {
+  --haze-now: var(--haze-of-the-hour);
+  transition: --haze-now 2s ease;
+}
+
+/* Here it stands at the top, beside the title. The same query as in zones.css. */
+@media (min-width: 1100px), (min-width: 640px) and (max-height: 520px) {
+  :root {
+    --bar-space: 0px;
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--color-meadow);
+    color: var(--color-pine);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-pine);
+    outline-offset: 3px;
+  }
+}

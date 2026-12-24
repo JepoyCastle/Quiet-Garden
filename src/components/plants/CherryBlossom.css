@@ -1,0 +1,45 @@
+/* Cherry blossom: dusty rose and cream clouds on dark plum-brown wood */
+.plant-sprite[data-type='cherry_blossom'] {
+  --bark-light: #94786f;
+  --bark: #6f5650;
+  --bark-deep: #55403d;
+  --cloud-deep: #c18b8d;
+  --cloud: #d9a7a5;
+  --cloud-light: #e9c6bf;
+  --petal: #f8ebdf;
+  --petal-heart: #bd6f78;
+  --bud: #c67c84;
+  --bud-light: #dda3a5;
+  --leaf-light: #bcc592;
+  --leaf: #94a573;
+  --leaf-deep: #71855a;
+}
+.plant-sprite[data-type='cherry_blossom'][data-mood='fresh'] {
+  --bark-light: #9a7a70;
+  --bark: #6d514b;
+  --cloud-deep: #ca8f90;
+  --cloud: #e2b0ab;
+  --cloud-light: #f0d1c7;
+  --petal: #fff5e8;
+  --petal-heart: #c56e78;
+  --bud: #cf7c85;
+  --bud-light: #e4a8a8;
+  --leaf-light: #c9d692;
+  --leaf: #9bb471;
+  --leaf-deep: #739158;
+}
+.plant-sprite[data-type='cherry_blossom'][data-mood='dormant'] {
+  --bark-light: #a59087;
+  --bark: #85716b;
+  --bark-deep: #6e5d59;
+  --cloud-deep: #c7a3a3;
+  --cloud: #d9b9b5;
+  --cloud-light: #e5cfc8;
+  --petal: #f1e8dd;
+  --petal-heart: #bc8a8f;
+  --bud: #c4959a;
+  --bud-light: #d7b2b2;
+  --leaf-light: #c5ccac;
+  --leaf: #a7b392;
+  --leaf-deep: #8b997b;
+}
