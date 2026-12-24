@@ -233,7 +233,8 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   visitor constant text := (select auth.uid())::text;
-  furthest integer;
+  furthest bigint;
+  growing bigint;
 begin
   -- Two seeds planted at the same moment wait for each other here, or both would count one plant.
   perform pg_advisory_xact_lock(hashtextextended('quiet-garden:' || visitor, 0));
@@ -248,10 +249,13 @@ begin
   end if;
 
   -- The page draws the ground down to the last plant, so one that is planted a mile away would
-  -- leave everybody scrolling. This allows a little more than src/lib/slots.ts ever offers.
-  select coalesce(max(slot_index), -1) into furthest
+  -- leave everybody scrolling. New ground depends on how many plants there are and not on where the
+  -- last one is, or somebody could push the edge out by planting there again and again. The other
+  -- two numbers are the places in the scene and the rest of the last row of six. Together they
+  -- allow a little more than src/lib/slots.ts ever offers.
+  select coalesce(max(slot_index), -1), count(*) into furthest, growing
     from public.plants where zone_id = p_zone_id;
-  if p_slot_index >= greatest(18, (furthest + 1) * 5 / 4) + 12 then
+  if p_slot_index >= greatest(18, (furthest / 6 + 1) * 6, growing * 5 / 4 + 6) then
     raise exception 'The garden does not reach that far yet.' using errcode = 'QG004';
   end if;
 
@@ -331,6 +335,11 @@ create or replace function public.edit_note(p_id text, p_note text) returns bool
 language plpgsql security definer set search_path = ''
 as $$
 begin
+  -- The table checks this as well, but its error message comes with the whole row, and that says
+  -- who watered the plant last.
+  if p_note is null or char_length(btrim(p_note)) > 80 then
+    raise exception 'A note has at most 80 characters.' using errcode = '23514';
+  end if;
   update public.plants set note = btrim(p_note)
     where id = p_id and owner_key = (select auth.uid())::text;
   return found;
@@ -386,7 +395,8 @@ create or replace function public.beat() returns trigger
 language plpgsql security definer set search_path = ''
 as $$
 begin
-  update public.garden_pulse set beats = beats + 1;
+  -- There is only one row, but Supabase refuses to change a table without a "where".
+  update public.garden_pulse set beats = beats + 1 where id;
   return null;
 end;
 $$;

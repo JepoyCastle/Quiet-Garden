@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { carefulFetch } from './carefulFetch.ts'
 
 /**
  * The shared garden lives in Supabase when both keys are present. Without them the app
@@ -14,20 +15,30 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? ''
  */
 const detectSessionInUrl = false
 
+/**
+ * Where the browser saves the two accounts. Never rename the first one: whoever has planted
+ * something would lose touch with it. It is not the usual name, because the page did take a
+ * sign-in from the address bar before visitors had accounts, and may have left one there.
+ */
+const VISITOR_KEY = 'quiet-garden-visitor'
+export const KEEPER_KEY = 'quiet-garden-keeper'
+
 /** The visitor's line to the garden. It has an account once they have planted something. */
-export const supabase: SupabaseClient | null =
-  url && anonKey ? createClient(url, anonKey, { auth: { detectSessionInUrl } }) : null
+export const supabase: SupabaseClient | null = openLine(VISITOR_KEY)
 
 /**
  * The keeper signs in on a line of their own. On the same one, their account would push out the
  * visitor's account of this browser, and the plants that belong to it would be lost to them.
  */
-export const keeperLine: SupabaseClient | null =
-  url && anonKey
-    ? createClient(url, anonKey, {
-        auth: { detectSessionInUrl, storageKey: 'quiet-garden-keeper' },
-      })
-    : null
+export const keeperLine: SupabaseClient | null = openLine(KEEPER_KEY)
+
+function openLine(storageKey: string): SupabaseClient | null {
+  if (!url || !anonKey) return null
+  return createClient(url, anonKey, {
+    auth: { detectSessionInUrl, storageKey },
+    global: { fetch: carefulFetch },
+  })
+}
 
 export function isSupabaseConfigured(): boolean {
   return supabase !== null

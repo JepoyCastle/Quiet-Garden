@@ -1,10 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { signInVisitor } from './account.ts'
+import { isSignedIn, signInVisitor } from './account.ts'
 import { currentVisitor, listVisitors, loadDevice, newKey } from './device.ts'
 import { waterPlant } from './gardenRules.ts'
 import { readTags } from './keeper.ts'
 import type { KeeperTag } from './keeper.ts'
-import { inTurn, onExternalChange, readSaved, trySave } from './localStore.ts'
+import { hasRoom, inTurn, onExternalChange, readSaved, trySave } from './localStore.ts'
 import { readRows } from './savedRows.ts'
 import type { ReadResult } from './savedRows.ts'
 import { slotKey } from './slots.ts'
@@ -200,11 +200,20 @@ export class LocalGardenStorage implements GardenStorage {
 export class SupabaseGardenStorage implements GardenStorage {
   /** The key this browser used before there were accounts has been handed in. */
   private keyHandedIn = readSaved(KEY_HANDED_IN) === true
+  private handingIn: Promise<void> | null = null
+  private plantsWaiting = false
   private nextTry = 0
 
   async load(_now: number): Promise<GardenSnapshot> {
     const client = requireClient()
-    await this.takeBackOldPlants(client)
+    // Every load that starts meanwhile waits for the same answer. One that went ahead would show the
+    // visitor's own plants as somebody else's.
+    this.handingIn ??= this.takeBackOldPlants(client).finally(() => {
+      this.handingIn = null
+    })
+    await this.handingIn
+    // So would a garden that opens without the account, so stop here if that cannot be reached.
+    await isSignedIn(client)
     const [garden, sky, tags] = await Promise.all([
       client.rpc('garden_view'),
       client.from('weather').select('raining, last_soak_at').maybeSingle(),
@@ -216,6 +225,7 @@ export class SupabaseGardenStorage implements GardenStorage {
       plants: plantsFromRows(garden.data, tags),
       weather: sky.data ? weatherFromRow(sky.data) : CLEAR_SKY,
       asKeeper: tags !== null,
+      plantsWaiting: this.plantsWaiting,
     }
   }
 
@@ -308,10 +318,14 @@ export class SupabaseGardenStorage implements GardenStorage {
       const keys = { p_old_keys: listVisitors(loadDevice()).map(({ ownerKey }) => ownerKey) }
       const { data: waiting, error } = await client.rpc('plants_waiting', keys)
       if (error) throw error
-      if (waiting === true) {
+      this.plantsWaiting = waiting === true
+      if (this.plantsWaiting) {
+        // The old key opens nothing afterwards, so first make sure that the account can be saved.
+        if (!hasRoom()) return
         await signInVisitor(client)
         const claimed = await client.rpc('claim_plants', keys)
         if (claimed.error) throw claimed.error
+        this.plantsWaiting = false
       }
       this.keyHandedIn = true
       trySave(KEY_HANDED_IN, true)

@@ -27,6 +27,8 @@ const storage = createGardenStorage()
 const RAIN: Waterer = { ownerKey: null, name: 'the rain' }
 const TICK_MS = 30_000
 const NOT_REACHED = 'That did not reach the garden. Please try again.'
+const PLANTS_WAITING =
+  'Your plants are safe, but not back in your hands yet. Trying again in a moment.'
 const NOT_SAVED = 'This browser is not saving the garden, so it only lasts until you close the page.'
 
 export interface NewPlant {
@@ -92,7 +94,7 @@ export function useGarden(): Garden {
   const [notice, setNotice] = useState<Notice | null>(null)
   const noticeId = useRef(0)
   const latestLoad = useRef(0)
-  /** The last load failed, so what is on screen may be out of date. */
+  /** The last load failed or was not complete, so what is on screen may be out of date. */
   const stale = useRef(false)
   const onlyInMemory = useRef(false)
   const soaking = useRef(false)
@@ -118,8 +120,9 @@ export function useGarden(): Garden {
       const next = await storage.load(gardenNow())
       // A slow answer must not overwrite a newer one.
       if (turn !== latestLoad.current) return
-      stale.current = false
+      stale.current = next.plantsWaiting === true
       onlyInMemory.current = !saveLateChanges() || next.onlyInMemory === true
+      if (next.plantsWaiting && !snapshotRef.current?.plantsWaiting) say(PLANTS_WAITING)
       snapshotRef.current = next
       setSnapshot(next)
       setNow(gardenNow())
@@ -320,7 +323,9 @@ export function useGarden(): Garden {
       try {
         await storage.waterPlant(before, time, waterer)
         await refresh()
-        say(describeWatering(before, after, time))
+        // A shared garden goes by its own clock, so look at what the drink really did.
+        const watered = snapshotRef.current?.plants.find((plant) => plant.id === plantId)
+        say(describeWatering(before, watered ?? after, time))
       } catch {
         setSnapshot((current) => {
           if (!current) return current
@@ -381,9 +386,11 @@ export function useGarden(): Garden {
     [refresh],
   )
 
-  const signOutKeeper = useCallback(async () => {
-    await keeper.signOutKeeper()
-    // Off the screen at once, even if the garden cannot be reached to load it again.
+  /** Takes everybody's names and notes off the screen, without asking the garden first. */
+  const hideTags = useCallback(() => {
+    // An answer that is still on its way may hold them too.
+    latestLoad.current += 1
+    setNotice(null)
     setSnapshot((current) => {
       if (!current) return current
       const plants = current.plants.map((plant) =>
@@ -391,10 +398,26 @@ export function useGarden(): Garden {
           ? plant
           : { ...plant, ownerName: '', note: '', lastWateredByName: null },
       )
-      return { ...current, plants, asKeeper: false }
+      const next = { ...current, plants, asKeeper: false }
+      snapshotRef.current = next
+      return next
     })
+  }, [me.ownerKey])
+
+  const signOutKeeper = useCallback(async () => {
+    hideTags()
+    await keeper.signOutKeeper()
     await refresh()
-  }, [me.ownerKey, refresh])
+  }, [hideTags, refresh])
+
+  useEffect(
+    () =>
+      keeper.onKeeperLeft(() => {
+        hideTags()
+        void refresh()
+      }),
+    [hideTags, refresh],
+  )
 
   const updateNote = useCallback(
     async (plantId: string, note: string) => {

@@ -5,12 +5,14 @@ interface Line {
   isKeeper?: { data: unknown; error: unknown }
   tags?: { data: unknown; error: unknown }
   session?: object | null
+  /** The goodbye never arrives. */
+  hangs?: boolean
 }
 
 /** Loads the module with a pretend line to Supabase that gives these answers. */
 async function openPage(line: Line | null) {
   vi.resetModules()
-  const signOut = vi.fn(async () => ({ error: null }))
+  const signOut = vi.fn(async () => (line?.hangs ? new Promise(() => {}) : { error: null }))
   const signIn = vi.fn(async (_with: object) => line?.signIn ?? { error: null })
   const rpc = vi.fn(async (name: string) => (name === 'is_keeper' ? line?.isKeeper : line?.tags))
   const auth = {
@@ -18,12 +20,14 @@ async function openPage(line: Line | null) {
     signOut,
     getSession: async () => ({ data: { session: line?.session ?? null } }),
   }
-  vi.doMock('./supabase.ts', () => ({ keeperLine: line && { auth, rpc } }))
+  vi.doMock('./supabase.ts', () => ({ keeperLine: line && { auth, rpc }, KEEPER_KEY: 'keeper' }))
   return { ...(await import('./keeper.ts')), signIn, signOut, rpc }
 }
 
 afterEach(() => {
   vi.doUnmock('./supabase.ts')
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('signing in as the keeper', () => {
@@ -56,6 +60,37 @@ describe('signing in as the keeper', () => {
     const page = await openPage(null)
     expect(await page.signInKeeper('me@example.test', 'secret')).toBe('not-reached')
     expect(await page.readTags()).toBeNull()
+  })
+})
+
+describe('locking the keeper view', () => {
+  it('forgets the sign-in even if the garden cannot be told', async () => {
+    vi.useFakeTimers()
+    const removeItem = vi.fn()
+    vi.stubGlobal('localStorage', { removeItem })
+    const page = await openPage({ hangs: true })
+    const done = page.signOutKeeper()
+    await vi.advanceTimersByTimeAsync(1000)
+    await done
+    expect(removeItem).toHaveBeenCalledWith('keeper')
+  })
+
+  it('is heard in the other tabs', async () => {
+    const tab = new EventTarget()
+    vi.stubGlobal('window', tab)
+    const page = await openPage({})
+    const left = vi.fn()
+    const stop = page.onKeeperLeft(left)
+    const change = (key: string | null, newValue: string | null) =>
+      tab.dispatchEvent(Object.assign(new Event('storage'), { key, newValue }))
+    change('something-else', null)
+    change('keeper', 'a renewed sign-in')
+    expect(left).not.toHaveBeenCalled()
+    change('keeper', null)
+    expect(left).toHaveBeenCalledTimes(1)
+    stop()
+    change('keeper', null)
+    expect(left).toHaveBeenCalledTimes(1)
   })
 })
 

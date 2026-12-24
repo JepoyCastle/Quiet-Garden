@@ -1,4 +1,5 @@
-import { keeperLine } from './supabase.ts'
+import { isSignedIn } from './account.ts'
+import { KEEPER_KEY, keeperLine } from './supabase.ts'
 
 /**
  * The keeper may read every note and name. They sign in with a real account, and the database
@@ -28,16 +29,37 @@ export async function signInKeeper(email: string, password: string): Promise<Kee
   return unanswered ? 'not-reached' : 'not-the-keeper'
 }
 
+/** How long signing out may try to tell the server about it. */
+const GOODBYE_MS = 1000
+
 /** Only in this browser. Works without a connection too. */
 export async function signOutKeeper(): Promise<void> {
-  await keeperLine?.auth.signOut({ scope: 'local' })
+  if (!keeperLine) return
+  const goodbye = keeperLine.auth.signOut({ scope: 'local' }).catch(() => {})
+  await Promise.race([goodbye, new Promise((done) => setTimeout(done, GOODBYE_MS))])
+  // On a bad connection the library first tries for half a minute to renew the sign-in it is about
+  // to end. Until then whoever opens the page next would still be the keeper.
+  try {
+    localStorage.removeItem(KEEPER_KEY)
+  } catch {
+    // This browser does not save anything, so there is nothing left to forget.
+  }
+}
+
+/** Calls back when the keeper has signed out in another tab. */
+export function onKeeperLeft(callback: () => void): () => void {
+  if (!keeperLine || typeof window === 'undefined') return () => {}
+  const listener = (event: StorageEvent) => {
+    // No key at all means that everything was cleared.
+    if (event.key === null || (event.key === KEEPER_KEY && event.newValue === null)) callback()
+  }
+  window.addEventListener('storage', listener)
+  return () => window.removeEventListener('storage', listener)
 }
 
 /** Every tag in the garden, or null if nobody is signed in here as the keeper. */
 export async function readTags(): Promise<KeeperTag[] | null> {
-  if (!keeperLine) return null
-  const { data } = await keeperLine.auth.getSession()
-  if (!data.session) return null
+  if (!keeperLine || !(await isSignedIn(keeperLine))) return null
   const { data: tags, error } = await keeperLine.rpc('keeper_tags')
   if (error?.code === NOT_THE_KEEPER) return null
   if (error) throw error

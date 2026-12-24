@@ -35,10 +35,10 @@ Supabase. Without those secrets the published site falls back to each visitor's 
   place, the garden asks whether to plant another or remove an existing plant. Plants that feel at
   home in the zone come first, but anything can grow anywhere.
 - **Water.** Open a plant you planted and give it a drink. The tag remembers who watered it last.
-- **Messages.** The note on a tag is a message for Jepoy. Other visitors do not see it. Jepoy can
-  unlock the keeper view from the menu with the keeper password and read every note.
-- **Names.** Other visitors do not see the names on tags. You still see your own name. Jepoy sees
-  every name after unlocking the keeper view.
+- **Messages.** The note on a tag is a message for Jepoy. Other visitors do not see it, and their
+  browsers never receive it. Jepoy signs in from the menu and can read every note.
+- **Names.** The same goes for the names on tags. You still see your own name. Jepoy sees every name
+  after signing in.
 - **Remove.** You can take your own plant out of the garden.
 - **Jump to my plant.** Takes you to your own plant, wherever it is. If you have several, press it
   again for the next one.
@@ -60,8 +60,8 @@ The garden light follows the visitor's own timezone clock: morning from 5, after
 golden hour from 17 and night from 20. After dark the butterflies rest and the fireflies come out.
 Rain, light previews, pretend visitors and day simulation are not on the visitor menu.
 
-The menu in the top right corner shows the name this browser is visiting as, and a keeper unlock
-for reading every note.
+The menu in the top right corner shows the name this browser is visiting as. In a shared garden it
+is also where the keeper signs in to read every note.
 
 Without Supabase keys, the garden is saved in this browser's `localStorage`, and other tabs in the
 same browser keep up with it. Add the keys (see [Moving to Supabase](#moving-to-supabase)) and every
@@ -141,7 +141,10 @@ src/
     slots.ts         how many places a zone shows, and when it grows
     layouts/         where the places are in each zone, for wide and tall windows
     storage.ts       the GardenStorage interface, localStorage, and the Supabase backend
-    supabase.ts      the Supabase client, or nothing when the env keys are missing
+    supabase.ts      the Supabase clients, or nothing when the env keys are missing
+    account.ts       gives this browser an account when it first plants something
+    carefulFetch.ts  keeps that account from getting lost when Supabase is busy
+    keeper.ts        the keeper's sign-in, and the tags only they can read
     savedRows.ts     reads saved plants, old or new, and finds everyone a place
     device.ts        who this browser belongs to, guests, the simulated clock
     localStore.ts    JSON in localStorage, and tabs that wait for each other when they save
@@ -158,71 +161,95 @@ src/
     panel/           the panel for planting a seed or reading a tag
     controls/        the corner menu, the sound button and the signposts
 supabase/
-  schema.sql         tables for a shared garden
+  schema.sql         the shared garden: tables, and who may see and do what
 ```
 
 ## Moving to Supabase
 
 The garden talks to storage through `GardenStorage` in `src/lib/storage.ts`. When the two env keys
-below are set, that interface reads and writes the `plants` and `weather` tables. `ownerKey` stays
-in this browser's `localStorage`, so visitors never create an account or sign in. Without the keys
-the app keeps using `localStorage` and still runs offline.
+below are set, that interface uses a shared garden in Supabase. Without the keys the app keeps using
+`localStorage` and still runs offline.
 
-### 1. Paste the schema
+### 1. Let visitors have an account without noticing
 
-In the Supabase dashboard, open the **SQL Editor**, paste the whole of `supabase/schema.sql`, and
-run it. It creates `plants` and `weather`, grants the anon key access, and can be run again after a
-change. Columns are the snake_case versions of the fields in `types.ts` (`zoneId` is `zone_id`,
-`lastWateredByName` is `last_watered_by_name`). The unique index on `(zone_id, slot_index)` is what
-makes sure two people cannot claim the same place.
+In the Supabase dashboard, open **Authentication → Sign In / Providers** and switch on **Allow
+anonymous sign-ins**. Leave **Allow new users to sign up** on as well. A visitor gets such an account
+when they first plant something, and never sees or types anything. People who only look around get
+none. Supabase allows 30 of these per hour from one network; for a garden party on one Wi-Fi, raise
+that under **Authentication → Rate Limits**.
 
-### 2. Add the `.env` keys
+### 2. Paste the schema
+
+Open the **SQL Editor**, paste the whole of `supabase/schema.sql`, and run it. The first three lines
+of the answer should say "yes". The file can be run again after a change. It either finishes or
+leaves everything as it was, and it never removes a plant or changes a note.
+
+Columns are the snake_case versions of the fields in `types.ts` (`zoneId` is `zone_id`). The unique
+index on `(zone_id, slot_index)` is what makes sure two people cannot claim the same place.
+
+### 3. Become the keeper
+
+1. Under **Authentication → Users**, choose **Add user → Create new user**. Use your email and a new,
+   long password, and let it confirm the account right away. If Supabase says the address is already
+   taken and you did not do that yourself, stop: somebody else may have signed up with it.
+2. In the SQL Editor, run this with your own address. One row should come back.
+
+```sql
+insert into public.keepers (user_id)
+select id from auth.users
+where email = 'you@example.com' and email_confirmed_at is not null
+on conflict do nothing
+returning user_id;
+```
+
+You can now sign in from the garden's menu. To take the role away again, delete the row from
+`keepers`.
+
+### 4. Add the `.env` keys
 
 Copy `.env.example` to `.env` and fill in the project URL and publishable key from **Project
-Settings → API Keys**. A legacy anon public key also works. Never use a secret key here.
+Settings → API Keys**. A legacy anon public key also works. Never use a secret key here: it gets past
+every rule below, and everything in the page is public.
 
 ```
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-publishable-or-anon-key
 ```
 
-Restart `npm run dev` after saving. Vite only reads these at startup.
+Restart `npm run dev` after saving. Vite only reads these at startup. Then plant a seed and remove it
+again: if both work, so does everything above.
 
-### 3. Turn on Realtime for `plants`
+### What keeps the notes private
 
-The schema already adds `plants` (and `weather`) to the `supabase_realtime` publication. Confirm it
-in **Database → Publications → supabase_realtime**: `plants` should be listed. If it is not, run:
+- **The tables are shut.** The publishable key is in the page for anyone to find, so the database does
+  not trust it with anything. The page can only call the functions in `supabase/schema.sql`, and each
+  of those looks at who is asking. `garden_view` gives everyone the plants, and names and notes only
+  with the caller's own. `keeper_tags` gives all of them, and only to accounts listed in `keepers`.
+- **Live updates say that something changed, not what.** Browsers listen to `garden_pulse`, which
+  holds nothing but a counter, and then look at the garden again.
+- **Watering is worked out by the database**, by its own clock and one drink at a time. The rules are
+  in `after_a_drink` and must match `waterPlant` in `gardenRules.ts`; a test compares them.
+- **The two-plant limit** is checked there too. It counts per account, so somebody who clears their
+  browser can start again.
 
-```sql
-alter publication supabase_realtime add table public.plants;
-```
+`npm test` runs the app's storage code against the real schema in a small Postgres inside the test
+(`src/lib/sharedGarden.test.ts`), including a stranger who tries to read and change things.
 
-With that in place, a friend planting a seed, changing a note, watering, or the host turning on
-Rain shows up for everyone currently looking at the garden, without a refresh.
+### Good to know
 
-An empty `plants` table stays empty until someone plants a seed. After that the garden is shared.
-
-### Before you share it
-
-- **`ownerKey` is a courtesy label, not security.** It is a random string the browser makes up,
-  and "only edit your own note" is checked in the browser. The try-out policies let anyone with
-  the anon key change any row. Real use needs Supabase Auth, with the signed-in user's id as the
-  `ownerKey` and row-level security that enforces it.
-- **Watering needs a database function.** Neighbours have to be able to water plants they do not
-  own, so an "owners can update their own rows" policy blocks them. The hook also reads a plant,
-  works out what a drink does and writes those fields back. A note and a drink do not get in each
-  other's way, but of two drinks at the same moment the later write wins, which can lose one of them
-  or even a stage. A function such as `water_plant(plant_id)` that locks the row and applies the
-  rules using the server's clock solves both. The same goes for rain, which waters every plant.
-- **Hide "Simulate +1 day".** That clock belongs to one browser. With a shared backend it would write
-  future timestamps for everyone, which holds back growth and postpones dozing off until the real
-  date catches up.
-- **Hide "Visiting as" and "Start the garden over" too.** The first lets anyone act as anyone, the
-  second clears the garden for everybody.
-- **Decide who controls the rain.** The app has no host role; whoever opens the menu can switch it.
+- **Do not clean up anonymous users.** Supabase's guide suggests deleting those older than 30 days.
+  Here they own the plants: the plants would stay, but nobody could water them except the keeper.
+  For the same reason, leave the time limits under **Authentication → Sessions** off.
+- **An account lives in one browser**, just as the garden's memory of a visitor always has. Clearing
+  the browser's data means losing touch with the plants. The keeper can still water them.
+- **Plants from before there were accounts** still have the key their browser once made up. The first
+  browser that comes back with that key gets them, and the key is worth nothing from then on. Before
+  this change those keys, and the notes, could be read by anyone who knew where to look.
+- **Rain** can only be switched on for a garden in one browser. In the shared one it would need a
+  function of its own.
 
 Docs:
+[Anonymous sign-ins](https://supabase.com/docs/guides/auth/auth-anonymous),
 [Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes),
 [row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security),
-[database functions](https://supabase.com/docs/guides/database/functions),
-[explicit grants for new tables](https://github.com/orgs/supabase/discussions/45329).
+[database functions](https://supabase.com/docs/guides/database/functions).

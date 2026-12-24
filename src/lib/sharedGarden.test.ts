@@ -1,7 +1,9 @@
 import { PGlite } from '@electric-sql/pglite'
+import { AuthRetryableFetchError } from '@supabase/supabase-js'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import schema from '../../supabase/schema.sql?raw'
 import { DAY_MS, waterPlant } from './gardenRules.ts'
+import { bandsNeeded, slotCount } from './slots.ts'
 import type { GardenStorage } from './storage.ts'
 import type { Plant } from './types.ts'
 
@@ -30,7 +32,8 @@ let db: PGlite
 
 interface Answer {
   data: unknown
-  error: { code: string; message: string } | null
+  /** The API passes on what Postgres says, details and all. */
+  error: { code: string; message: string; details: string | null } | null
 }
 
 /** One request to the API: a role, an account or none, and one statement. */
@@ -43,8 +46,8 @@ async function ask(account: string | null, sql: string, values: unknown[] = []):
     })
     return { data: rows, error: null }
   } catch (error) {
-    const { code, message } = error as { code: string; message: string }
-    return { data: null, error: { code, message } }
+    const { code, message, detail } = error as { code: string; message: string; detail?: string }
+    return { data: null, error: { code, message, details: detail ?? null } }
   }
 }
 
@@ -56,13 +59,26 @@ async function newAccount(email: string | null = null): Promise<string> {
   return rows[0]!.id
 }
 
+interface Trouble {
+  /** The browser has no room left for anything new. */
+  full?: boolean
+  /** Nobody gets an account just now. */
+  gateShut?: boolean
+  /** There is an account, but it cannot be renewed just now. */
+  outOfReach?: boolean
+}
+
 /** Just enough of the Supabase client for one browser. The account survives a reload. */
-function line(saved: Map<string, string>, slot: string) {
+function line(saved: Map<string, string>, slot: string, trouble: Trouble) {
   const account = () => saved.get(slot) ?? null
   return {
     auth: {
-      getSession: async () => ({ data: { session: account() && {} }, error: null }),
+      getSession: async () => {
+        const error = trouble.outOfReach ? new AuthRetryableFetchError('Not now', 503) : null
+        return { data: { session: error ? null : account() && {} }, error }
+      },
       signInAnonymously: async () => {
+        if (trouble.gateShut) return { error: { status: 429 } }
         saved.set(slot, await newAccount())
         return { error: null }
       },
@@ -96,16 +112,25 @@ function line(saved: Map<string, string>, slot: string) {
 type Browser = Awaited<ReturnType<typeof openBrowser>>
 
 /** Opens the page in a browser. Pass what an earlier visit saved to come back to it. */
-async function openBrowser(saved = new Map<string, string>()) {
+async function openBrowser(saved = new Map<string, string>(), trouble: Trouble = {}) {
+  // Every browser in these tests shares one global localStorage slot, so each puts its own there.
+  const comeForward = () =>
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (trouble.full && !saved.has(key)) throw new Error('QuotaExceededError')
+        saved.set(key, value)
+      },
+      removeItem: (key: string) => void saved.delete(key),
+    })
   vi.resetModules()
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => saved.get(key) ?? null,
-    setItem: (key: string, value: string) => void saved.set(key, value),
-  })
-  const [visitor, keeperLine] = [line(saved, 'account'), line(saved, 'keeper')]
+  comeForward()
+  const visitor = line(saved, 'account', trouble)
+  const keeperLine = line(saved, 'keeper', {})
   vi.doMock('./supabase.ts', () => ({
     supabase: visitor,
     keeperLine,
+    KEEPER_KEY: 'keeper',
     isSupabaseConfigured: () => true,
   }))
   const { createGardenStorage } = await import('./storage.ts')
@@ -114,14 +139,10 @@ async function openBrowser(saved = new Map<string, string>()) {
   const me = device.currentVisitor(device.loadDevice())
   const storage: GardenStorage = createGardenStorage()
   const load = () => {
-    // Every browser in these tests shares one global localStorage slot, so put this one's back.
-    vi.stubGlobal('localStorage', {
-      getItem: (key: string) => saved.get(key) ?? null,
-      setItem: (key: string, value: string) => void saved.set(key, value),
-    })
+    comeForward()
     return storage.load(Date.now())
   }
-  return { saved, me, storage, keeper, load, hasAccount: () => saved.has('account') }
+  return { saved, trouble, me, storage, keeper, load, hasAccount: () => saved.has('account') }
 }
 
 let nextSlot = 0
@@ -180,6 +201,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.doUnmock('./supabase.ts')
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 describe('what a stranger can get at', () => {
@@ -240,6 +262,58 @@ describe('what a stranger can get at', () => {
     expect((await db.query('select * from plants where id = $1', [seed.id])).rows).toEqual(before)
   })
 
+  it('learns nothing from an error message', async () => {
+    const maya = await openBrowser()
+    const id = await oldPlant(maya.me.ownerKey, 'mine')
+    // Somebody else watered it, back when that was allowed.
+    await db.query(
+      `update plants set last_watered_by_key = 'visitor-secret', last_watered_by_name = 'Theo'`,
+    )
+    await maya.load()
+    const account = maya.saved.get('account')!
+    for (const note of [null, 'x'.repeat(81)]) {
+      const { error } = await ask(account, 'select edit_note($1, $2)', [id, note])
+      expect(error).toMatchObject({ code: '23514', details: null })
+      expect(error?.message).not.toMatch(/visitor-|Theo/)
+    }
+    // Eighty is fine, however wide the letters and with spaces around them.
+    const longest = '🌻'.repeat(80)
+    await ask(account, 'select edit_note($1, $2)', [id, `  ${longest} `])
+    expect((await maya.load()).plants[0]?.note).toBe(longest)
+  })
+
+  it('cannot push the edge of a zone away from everyone', async () => {
+    const accounts = [await newAccount(), await newAccount()]
+    const plantSeed = (account: string, id: string, place: number) =>
+      ask(account, `select plant_seed($1, 'lawn', $2, 'fern', 'Sam', '')`, [id, place])
+    // Two people who plant as far out as they can, remove what is nearest, and begin again.
+    let far = 0
+    for (let round = 0; round < 12; round += 1) {
+      for (const account of accounts) {
+        const id = `plant-${crypto.randomUUID()}`
+        for (let place = 60; place >= 0; place -= 1) {
+          if ((await plantSeed(account, id, place)).error) continue
+          far = Math.max(far, place)
+          break
+        }
+        const { rows } = await db.query<{ id: string }>(
+          'select id from plants where owner_key = $1 order by slot_index limit 1',
+          [account],
+        )
+        await ask(account, 'select remove_plant($1)', [rows[0]!.id])
+      }
+    }
+    expect(far).toBe(17)
+  })
+
+  it('leaves room to plant even if there is a plant a mile away', async () => {
+    const id = await oldPlant('visitor-a', '')
+    await db.query('update plants set slot_index = 2147483647 where id = $1', [id])
+    const maya = await openBrowser()
+    await maya.storage.addPlant(seedOf(maya, { slotIndex: 0 }))
+    expect((await maya.load()).plants).toHaveLength(2)
+  })
+
   it('hears that something changed, and never what', async () => {
     expect(await broadcastTables()).toEqual(['garden_pulse'])
     const beats = async () => (await db.query<{ beats: number }>('select beats from garden_pulse')).rows[0]!.beats
@@ -280,6 +354,19 @@ describe('the visitor\'s own plants', () => {
     expect((await maya.load()).plants).toEqual([])
   })
 
+  it('are never shown as somebody else\'s while the account is out of reach', async () => {
+    const maya = await openBrowser()
+    await maya.storage.addPlant(seedOf(maya))
+    maya.trouble.outOfReach = true
+    await expect(maya.load()).rejects.toBeTruthy()
+    // Nor does she get a second account, which would not own the first plant.
+    const before = maya.saved.get('account')
+    await expect(maya.storage.addPlant(seedOf(maya))).rejects.toBeTruthy()
+    expect(maya.saved.get('account')).toBe(before)
+    maya.trouble.outOfReach = false
+    expect((await maya.load()).plants[0]?.ownerKey).toBe(maya.me.ownerKey)
+  })
+
   it('stops at two, and at a place that is taken', async () => {
     const maya = await openBrowser()
     await maya.storage.addPlant(seedOf(maya, { slotIndex: 1 }))
@@ -310,6 +397,38 @@ describe('plants from before there were accounts', () => {
     expect(again.data).toEqual([{ n: 0 }])
   })
 
+  it('are the visitor\'s own in every answer, also when two are on their way', async () => {
+    const maya = await openBrowser()
+    await oldPlant(maya.me.ownerKey, 'an old note')
+    for (const { plants } of await Promise.all([maya.load(), maya.load()])) {
+      expect(plants[0]).toMatchObject({ ownerKey: maya.me.ownerKey, note: 'an old note' })
+    }
+  })
+
+  it('stay where they are until there is an account for them, and then come back', async () => {
+    const maya = await openBrowser(undefined, { gateShut: true })
+    await oldPlant(maya.me.ownerKey, 'an old note')
+    expect(await maya.load()).toMatchObject({ plantsWaiting: true, plants: [{ note: '' }] })
+    maya.trouble.gateShut = false
+    const later = Date.now() + 61_000
+    vi.spyOn(Date, 'now').mockReturnValue(later)
+    expect(await maya.load()).toMatchObject({
+      plantsWaiting: false,
+      plants: [{ note: 'an old note' }],
+    })
+  })
+
+  it('keep the old key as long as this browser cannot save a new one', async () => {
+    const saved = new Map<string, string>()
+    const { me } = await openBrowser(saved)
+    await oldPlant(me.ownerKey, 'an old note')
+    const full = await openBrowser(saved, { full: true })
+    expect(await full.load()).toMatchObject({ plantsWaiting: true })
+    expect(full.hasAccount()).toBe(false)
+    const later = await openBrowser(saved)
+    expect((await later.load()).plants[0]?.note).toBe('an old note')
+  })
+
   it('does not make an account for a visitor who has none waiting', async () => {
     const sam = await openBrowser()
     await oldPlant('visitor-somebody-else', '')
@@ -331,6 +450,47 @@ describe('plants from before there were accounts', () => {
     expect((await db.query('select * from plants')).rows).toEqual(before)
     expect((await ask(null, 'select note from plants')).error?.code).toBe('42501')
     expect(await broadcastTables()).toEqual(['garden_pulse'])
+  })
+})
+
+describe('the schema', () => {
+  // Supabase loads "safeupdate" for everything that comes in through the API, and that refuses to
+  // change or empty a whole table. The Postgres in this test does not have it, so look instead.
+  it('never changes a table without saying which rows', async () => {
+    const { rows } = await db.query<{ proname: string; prosrc: string }>(
+      `select proname, prosrc from pg_proc where pronamespace = 'public'::regnamespace`,
+    )
+    const changes = rows.flatMap(({ proname, prosrc }) =>
+      prosrc
+        .replace(/--.*/g, '')
+        .split(';')
+        .filter((statement) => /\b(update|delete\s+from)\s+public\./i.test(statement))
+        .map((statement) => ({ proname, statement })),
+    )
+    expect(changes.length).toBeGreaterThanOrEqual(5)
+    for (const { proname, statement } of changes) expect(statement, proname).toMatch(/\bwhere\b/i)
+  })
+
+  it('accepts every place that the page offers', async () => {
+    const visitors: string[] = []
+    let next = 0
+    // Fills a zone the way the page shows it: always the last place it offers.
+    for (const zone of ['lawn', 'pond'] as const) {
+      const taken: number[] = []
+      for (let count = 0; count < 45; count += 1) {
+        const offered = slotCount(zone, bandsNeeded(zone, taken))
+        const place = [...Array(offered).keys()].reverse().find((slot) => !taken.includes(slot))!
+        if (next % 2 === 0) visitors.push(await newAccount())
+        next += 1
+        const { error } = await ask(
+          visitors.at(-1)!,
+          `select plant_seed($1, $2, $3, 'fern', 'Sam', '')`,
+          [`plant-${crypto.randomUUID()}`, zone, place],
+        )
+        expect(error, `${zone} ${place} of ${offered}`).toBeNull()
+        taken.push(place)
+      }
+    }
   })
 })
 

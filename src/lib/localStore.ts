@@ -24,6 +24,17 @@ export function trySave(key: string, value: unknown): boolean {
   }
 }
 
+/** Whether this browser would still save something new, as long as an account with room to spare. */
+export function hasRoom(): boolean {
+  const fits = trySave('room', 'x'.repeat(4000))
+  try {
+    localStorage.removeItem(PREFIX + 'room')
+  } catch {
+    // Then nothing was saved either.
+  }
+  return fits
+}
+
 /** Calls back when another tab changes one of our keys. */
 export function onExternalChange(callback: () => void): () => void {
   if (typeof window === 'undefined') return () => {}

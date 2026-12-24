@@ -75,6 +75,8 @@ export interface GardenSnapshot {
   onlyInMemory?: boolean
   /** The keeper is signed in here, so every plant came with its name and note. */
   asKeeper?: boolean
+  /** Plants this visitor made before there were accounts could not be given back to them yet. */
+  plantsWaiting?: boolean
 }
 
 /** Someone who can plant and water. `name` is empty until they introduce themselves. */
