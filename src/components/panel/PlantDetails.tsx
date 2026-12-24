@@ -54,7 +54,7 @@ export function PlantDetails({
         <div className="tag-panel__scroll plant-details">
           <div className="plant-details__name">
             <h2 id={headingId} className="tag-panel__heading">
-              {describePlant(plant)}
+              {describePlant(plant, isMine || keeper)}
             </h2>
             <p className="mt-0.5">
               {typeName}, {stageLabel(plant.type, view.stage).toLowerCase()}
@@ -103,7 +103,7 @@ export function PlantDetails({
           )}
 
           <div className="plant-details__facts">
-            <p>{describeLastWatering(plant, visitorKey, now)}</p>
+            <p>{describeLastWatering(plant, visitorKey, now, keeper)}</p>
             {view.mood === 'dormant' && <p>Asleep. A drink will wake it.</p>}
             <p>{describeGrowth(plant, now)}</p>
           </div>
@@ -162,9 +162,15 @@ export function PlantDetails({
   )
 }
 
-function describeLastWatering(plant: Plant, visitorKey: string, now: number): string {
+function describeLastWatering(
+  plant: Plant,
+  visitorKey: string,
+  now: number,
+  keeper: boolean,
+): string {
   if (plant.lastWateredAt === null) return 'Not watered yet.'
-  const by = plant.lastWateredByKey === visitorKey ? 'you' : plant.lastWateredByName
   const when = `Watered ${describeTimeAgo(plant.lastWateredAt, now)}`
-  return by ? `${when}, by ${by}.` : `${when}.`
+  if (plant.lastWateredByKey === visitorKey) return `${when}, by you.`
+  if (keeper && plant.lastWateredByName) return `${when}, by ${plant.lastWateredByName}.`
+  return `${when}.`
 }

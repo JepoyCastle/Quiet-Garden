@@ -195,6 +195,7 @@ export function GardenPlot({
                         view={getPlantView(plant, now, raining)}
                         isMine={plant.ownerKey === myOwnerKey}
                         showNote={keeper || plant.ownerKey === myOwnerKey}
+                        showName={keeper || plant.ownerKey === myOwnerKey}
                         splashCount={splashes[plant.id] ?? 0}
                         selected={slotIndex === selectedIndex}
                         drawn={drawn}

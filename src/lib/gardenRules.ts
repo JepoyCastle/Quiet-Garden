@@ -75,11 +75,13 @@ export function waterPlant(plant: Plant, now: number, by: Waterer): Plant {
   return { ...damp, stage: nextStage(damp.stage), lastGrewAt: now, growthBanked: false }
 }
 
-/** "Maya's fern", "The Parkers' fern". */
-export function describePlant(plant: Plant): string {
+/** "Maya's fern", "The Parkers' fern". Without a name, "A fern" or "An orchid". */
+export function describePlant(plant: Plant, showOwner = true): string {
+  const label = PLANT_CATALOG[plant.type].label.toLowerCase()
+  if (!showOwner) return `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label}`
   const owner = plant.ownerName
   const possessive = /s$/i.test(owner) ? `${owner}'` : `${owner}'s`
-  return `${possessive} ${PLANT_CATALOG[plant.type].label.toLowerCase()}`
+  return `${possessive} ${label}`
 }
 
 /** A short, kind sentence about what a watering just did. */

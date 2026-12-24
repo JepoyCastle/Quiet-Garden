@@ -21,6 +21,11 @@ export function canSeeNote(plant: Plant, ownerKey: string, isKeeper: boolean): b
   return isKeeper || plant.ownerKey === ownerKey
 }
 
+/** Names stay with the keeper, and with the person those names belong to. */
+export function canSeeName(ownerKeyOnPlant: string, visitorKey: string, isKeeper: boolean): boolean {
+  return isKeeper || ownerKeyOnPlant === visitorKey
+}
+
 export function canEditNote(plant: Plant, ownerKey: string): boolean {
   return plant.ownerKey === ownerKey
 }

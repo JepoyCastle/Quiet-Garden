@@ -3,6 +3,7 @@ import {
   DAY_MS,
   describeGrowth,
   describeTimeAgo,
+  describePlant,
   describeWatering,
   getPlantView,
   HOUR_MS,
@@ -334,6 +335,12 @@ describe('describeWatering', () => {
       const name = PLANT_CATALOG[type].label.toLowerCase()
       expect(say(makePlant({ type }), START)).toContain(`'s ${name} `)
     }
+  })
+
+  it('can hide the owner and still name the plant', () => {
+    expect(describePlant(makePlant({ type: 'fern' }), false)).toBe('A fern')
+    expect(describePlant(makePlant({ type: 'orchid' }), false)).toBe('An orchid')
+    expect(describePlant(makePlant({ type: 'eggplant' }), false)).toBe('An eggplant')
   })
 
   it('writes the possessive correctly for names that end in s', () => {

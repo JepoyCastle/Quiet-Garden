@@ -4,6 +4,7 @@ import {
   canEditNote,
   canPlantMore,
   canRemovePlant,
+  canSeeName,
   canSeeNote,
   canWaterPlant,
   MAX_PLANTS_PER_DEVICE,
@@ -51,6 +52,12 @@ describe('visitor rules', () => {
     expect(canSeeNote(theirs, 'me', false)).toBe(false)
     expect(canSeeNote(theirs, 'me', true)).toBe(true)
     expect(canSeeNote(mine, 'me', false)).toBe(true)
+  })
+
+  it('hides other visitors\' names unless the keeper is looking', () => {
+    expect(canSeeName('me', 'me', false)).toBe(true)
+    expect(canSeeName('you', 'me', false)).toBe(false)
+    expect(canSeeName('you', 'me', true)).toBe(true)
   })
 
   it('counts only this device\'s plants', () => {

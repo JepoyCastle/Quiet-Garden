@@ -37,6 +37,8 @@ Supabase. Without those secrets the published site falls back to each visitor's 
 - **Water.** Open a plant you planted and give it a drink. The tag remembers who watered it last.
 - **Messages.** The note on a tag is a message for Jepoy. Other visitors do not see it. Jepoy can
   unlock the keeper view from the menu with the keeper password and read every note.
+- **Names.** Other visitors do not see the names on tags. You still see your own name. Jepoy sees
+  every name after unlocking the keeper view.
 - **Remove.** You can take your own plant out of the garden.
 - **Jump to my plant.** Takes you to your own plant, wherever it is. If you have several, press it
   again for the next one.
