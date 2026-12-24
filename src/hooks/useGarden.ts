@@ -251,31 +251,29 @@ export function useGarden(): Garden {
       }
       const planted = raining ? moisten(seed, time, RAIN) : seed
       writing.current += 1
-      setSnapshot((current) => {
-        if (!current) return current
-        const next = { ...current, plants: [...current.plants, planted] }
-        snapshotRef.current = next
-        return next
-      })
       try {
         await storage.addPlant(planted)
       } catch (error) {
-        setSnapshot((current) => {
-          if (!current) return current
-          const next = { ...current, plants: current.plants.filter((plant) => plant.id !== planted.id) }
-          snapshotRef.current = next
-          return next
-        })
         if (error instanceof GardenError) {
           await refresh()
           say(error.message)
         } else {
+          stale.current = true
           say(NOT_REACHED)
         }
         return false
       } finally {
         writing.current -= 1
       }
+      // Only now, because the form closes as soon as something grows there. If the seed had been
+      // refused, the message in it would be lost.
+      setSnapshot((current) => {
+        if (!current) return current
+        const others = current.plants.filter((plant) => plant.id !== planted.id)
+        const next = { ...current, plants: [...others, planted] }
+        snapshotRef.current = next
+        return next
+      })
       // Remember the name for next time. Planting again under a corrected name fixes a typo.
       setDevice(
         updateDevice((saved) =>
@@ -325,7 +323,7 @@ export function useGarden(): Garden {
         await refresh()
         // A shared garden goes by its own clock, so look at what the drink really did.
         const watered = snapshotRef.current?.plants.find((plant) => plant.id === plantId)
-        say(describeWatering(before, watered ?? after, time))
+        if (watered) say(describeWatering(before, watered, time))
       } catch {
         setSnapshot((current) => {
           if (!current) return current
@@ -336,6 +334,7 @@ export function useGarden(): Garden {
           snapshotRef.current = next
           return next
         })
+        stale.current = true
         say(NOT_REACHED)
       } finally {
         writing.current -= 1
@@ -407,7 +406,8 @@ export function useGarden(): Garden {
   const signOutKeeper = useCallback(async () => {
     hideTags()
     await keeper.signOutKeeper()
-    await refresh()
+    // Whoever locked the view need not wait for this, and without a connection it takes a while.
+    void refresh()
   }, [hideTags, refresh])
 
   useEffect(

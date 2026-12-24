@@ -35,9 +35,23 @@ export const keeperLine: SupabaseClient | null = openLine(KEEPER_KEY)
 function openLine(storageKey: string): SupabaseClient | null {
   if (!url || !anonKey) return null
   return createClient(url, anonKey, {
-    auth: { detectSessionInUrl, storageKey },
+    auth: { detectSessionInUrl, storageKey, storage: readableStorage() },
     global: { fetch: carefulFetch },
   })
+}
+
+/**
+ * Left to itself, the library tries out whether the browser saves things. If there happens to be no
+ * room, it does not look at the saved account either and goes on without. So it gets the storage
+ * from here, unless the browser keeps that shut.
+ */
+function readableStorage(): Storage | undefined {
+  try {
+    localStorage.getItem(VISITOR_KEY)
+    return localStorage
+  } catch {
+    return undefined
+  }
 }
 
 export function isSupabaseConfigured(): boolean {

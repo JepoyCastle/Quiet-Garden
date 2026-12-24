@@ -339,6 +339,7 @@ describe('describeWatering', () => {
 
   it('can hide the owner and still name the plant', () => {
     expect(describePlant(makePlant({ type: 'fern' }), false)).toBe('A fern')
+    expect(describePlant(makePlant({ type: 'fern', ownerName: '' }))).toBe('A fern')
     expect(describePlant(makePlant({ type: 'orchid' }), false)).toBe('An orchid')
     expect(describePlant(makePlant({ type: 'eggplant' }), false)).toBe('An eggplant')
   })

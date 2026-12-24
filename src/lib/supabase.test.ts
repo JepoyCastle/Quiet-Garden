@@ -23,7 +23,7 @@ function newSession(expiresAt: number) {
 type Reply = () => Response | Promise<Response>
 
 /** Opens the page with what the browser saved before. `reply` answers every request. */
-async function openPage(saved: Map<string, string>, reply: Reply) {
+async function openPage(saved: Map<string, string>, reply: Reply, room = { left: true }) {
   vi.resetModules()
   vi.useFakeTimers({ now: Date.now() })
   vi.stubEnv('VITE_SUPABASE_URL', 'https://garden.example.test')
@@ -33,7 +33,10 @@ async function openPage(saved: Map<string, string>, reply: Reply) {
   vi.stubGlobal('document', { ...listen, visibilityState: 'visible' })
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => saved.get(key) ?? null,
-    setItem: (key: string, value: string) => void saved.set(key, value),
+    setItem: (key: string, value: string) => {
+      if (!room.left && !saved.has(key)) throw new Error('QuotaExceededError')
+      saved.set(key, value)
+    },
     removeItem: (key: string) => void saved.delete(key),
   })
   const requests = vi.fn(async (_to: unknown, _with?: RequestInit) => reply())
@@ -59,6 +62,17 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
+
+describe('a saved account', () => {
+  // Has to stay the first test in this file: the library tries out only once whether the browser
+  // saves things, and keeps the answer for the tests after it.
+  it('is not overlooked when the browser has no room for anything new', async () => {
+    const mine = JSON.stringify(newSession(seconds() + HOUR))
+    const page = await openPage(new Map([[VISITOR_KEY, mine]]), refuse(500, null), { left: false })
+    expect((await page.ask()).data.session?.user.id).toBe('ana')
+  })
 })
 
 describe('an account that has to be renewed', () => {
@@ -94,6 +108,21 @@ describe('an account that has to be renewed', () => {
     const page = await openPage(saved, refuse(status, { error_code }))
     expect((await page.ask()).data.session).toBeNull()
     expect(saved.has(VISITOR_KEY)).toBe(false)
+  })
+
+  it('does not wait for ever for an answer', async () => {
+    const patience = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(patience.signal)
+    const page = await openPage(new Map(), () => new Promise(() => {}))
+    page.requests.mockImplementation((_to, init) => {
+      return new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('Too slow')))
+      })
+    })
+    const asked = page.supabase.rpc('garden_view').then(({ error }) => error)
+    await vi.advanceTimersByTimeAsync(10)
+    patience.abort()
+    expect(await asked).toBeTruthy()
   })
 
   it('goes by the clock of this device, not the server\'s', async () => {

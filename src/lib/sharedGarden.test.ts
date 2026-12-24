@@ -66,6 +66,10 @@ interface Trouble {
   gateShut?: boolean
   /** There is an account, but it cannot be renewed just now. */
   outOfReach?: boolean
+  /** The next request with this name is lost. */
+  loses?: string
+  /** The sign-in has run out without the browser knowing. */
+  ranOut?: boolean
 }
 
 /** Just enough of the Supabase client for one browser. The account survives a reload. */
@@ -73,6 +77,10 @@ function line(saved: Map<string, string>, slot: string, trouble: Trouble) {
   const account = () => saved.get(slot) ?? null
   return {
     auth: {
+      refreshSession: async () => {
+        trouble.ranOut = false
+        return { error: null }
+      },
       getSession: async () => {
         const error = trouble.outOfReach ? new AuthRetryableFetchError('Not now', 503) : null
         return { data: { session: error ? null : account() && {} }, error }
@@ -94,9 +102,17 @@ function line(saved: Map<string, string>, slot: string, trouble: Trouble) {
       },
     },
     rpc: async (name: string, args: Record<string, unknown> = {}) => {
+      if (trouble.loses === name) {
+        trouble.loses = undefined
+        return { data: null, error: { code: '', message: 'Failed to fetch' }, status: 0 }
+      }
+      if (trouble.ranOut && account()) {
+        return { data: null, error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 }
+      }
       const names = Object.keys(args).map((key, index) => `${key} => $${index + 1}`)
       const answer = await ask(account(), `select ${name}(${names.join()}) as v`, Object.values(args))
-      return { ...answer, data: (answer.data as { v: unknown }[] | null)?.[0]?.v ?? null }
+      const data = (answer.data as { v: unknown }[] | null)?.[0]?.v ?? null
+      return { ...answer, data, status: answer.error ? 400 : 200 }
     },
     from: (table: string) => ({
       select: (columns: string) => ({
@@ -126,7 +142,8 @@ async function openBrowser(saved = new Map<string, string>(), trouble: Trouble =
   vi.resetModules()
   comeForward()
   const visitor = line(saved, 'account', trouble)
-  const keeperLine = line(saved, 'keeper', {})
+  const keeperTrouble: Trouble = {}
+  const keeperLine = line(saved, 'keeper', keeperTrouble)
   vi.doMock('./supabase.ts', () => ({
     supabase: visitor,
     keeperLine,
@@ -142,7 +159,7 @@ async function openBrowser(saved = new Map<string, string>(), trouble: Trouble =
     comeForward()
     return storage.load(Date.now())
   }
-  return { saved, trouble, me, storage, keeper, load, hasAccount: () => saved.has('account') }
+  return { saved, trouble, keeperTrouble, me, storage, keeper, load, hasAccount: () => saved.has('account') }
 }
 
 let nextSlot = 0
@@ -367,6 +384,26 @@ describe('the visitor\'s own plants', () => {
     expect((await maya.load()).plants[0]?.ownerKey).toBe(maya.me.ownerKey)
   })
 
+  it('open again once a sign-in that ran out unnoticed has been renewed', async () => {
+    const maya = await openBrowser()
+    await maya.storage.addPlant(seedOf(maya))
+    // On the first visit the question about old plants is turned away, later the garden itself.
+    for (let visit = 0; visit < 2; visit += 1) {
+      maya.trouble.ranOut = true
+      await expect(maya.load()).rejects.toMatchObject({ code: 'PGRST303' })
+      expect((await maya.load()).plants[0]?.ownerKey).toBe(maya.me.ownerKey)
+    }
+  })
+
+  it('are not planted if this browser has no room to remember whose they are', async () => {
+    const maya = await openBrowser(undefined, { full: true })
+    await expect(maya.storage.addPlant(seedOf(maya))).rejects.toThrow(/no room left/)
+    expect((await maya.load()).plants).toEqual([])
+    maya.trouble.full = false
+    await maya.storage.addPlant(seedOf(maya))
+    expect((await maya.load()).plants[0]?.ownerKey).toBe(maya.me.ownerKey)
+  })
+
   it('stops at two, and at a place that is taken', async () => {
     const maya = await openBrowser()
     await maya.storage.addPlant(seedOf(maya, { slotIndex: 1 }))
@@ -403,6 +440,13 @@ describe('plants from before there were accounts', () => {
     for (const { plants } of await Promise.all([maya.load(), maya.load()])) {
       expect(plants[0]).toMatchObject({ ownerKey: maya.me.ownerKey, note: 'an old note' })
     }
+  })
+
+  it('are never shown as somebody else\'s because one request got lost', async () => {
+    const maya = await openBrowser(undefined, { loses: 'plants_waiting' })
+    await oldPlant(maya.me.ownerKey, 'an old note')
+    await expect(maya.load()).rejects.toBeTruthy()
+    expect((await maya.load()).plants[0]?.note).toBe('an old note')
   })
 
   it('stay where they are until there is an account for them, and then come back', async () => {
@@ -494,6 +538,23 @@ describe('the schema', () => {
   })
 })
 
+describe('one plant in place of another', () => {
+  it('fits where the visitor chose to have it before the first one went', async () => {
+    const maya = await openBrowser()
+    const first = seedOf(maya, { zoneId: 'pond', slotIndex: 0 })
+    await maya.storage.addPlant(first)
+    for (let place = 1; place < 15; place += 1) {
+      const id = await oldPlant('visitor-a', '')
+      await db.query(`update plants set zone_id = 'pond', slot_index = $2 where id = $1`, [id, place])
+    }
+    const taken = [...Array(15).keys()]
+    const last = slotCount('pond', bandsNeeded('pond', taken)) - 1
+    await maya.storage.removePlant(first.id)
+    await maya.storage.addPlant(seedOf(maya, { zoneId: 'pond', slotIndex: last }))
+    expect((await maya.load()).plants).toHaveLength(15)
+  })
+})
+
 describe('the keeper', () => {
   it('reads every tag after signing in, and none after signing out', async () => {
     const maya = await openBrowser()
@@ -520,6 +581,10 @@ describe('the keeper', () => {
     await browser.storage.waterPlant(tag, Date.now(), browser.me)
     const watered = (await browser.load()).plants.find((plant) => plant.id === seed.id)
     expect(watered).toMatchObject({ stage: 1, lastWateredByKey: browser.me.ownerKey })
+
+    browser.keeperTrouble.ranOut = true
+    await expect(browser.load()).rejects.toMatchObject({ code: 'PGRST303' })
+    expect((await browser.load()).asKeeper).toBe(true)
 
     await browser.keeper.signOutKeeper()
     const after = await browser.load()

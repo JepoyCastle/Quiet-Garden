@@ -1,4 +1,4 @@
-import { isSignedIn } from './account.ts'
+import { isSignedIn, renewIfTurnedAway } from './account.ts'
 import { KEEPER_KEY, keeperLine } from './supabase.ts'
 
 /**
@@ -18,8 +18,13 @@ export interface KeeperTag {
 
 const NOT_THE_KEEPER = 'QG003'
 
+/** The last signing out, which may still be under way. */
+let goodbye: Promise<unknown> = Promise.resolve()
+
 export async function signInKeeper(email: string, password: string): Promise<KeeperSignIn> {
   if (!keeperLine) return 'not-reached'
+  // It would end this sign-in instead of the one it was meant for.
+  await goodbye
   const { error } = await keeperLine.auth.signInWithPassword({ email: email.trim(), password })
   if (error) return error.code === 'invalid_credentials' ? 'no-match' : 'not-reached'
 
@@ -35,7 +40,7 @@ const GOODBYE_MS = 1000
 /** Only in this browser. Works without a connection too. */
 export async function signOutKeeper(): Promise<void> {
   if (!keeperLine) return
-  const goodbye = keeperLine.auth.signOut({ scope: 'local' }).catch(() => {})
+  goodbye = keeperLine.auth.signOut({ scope: 'local' }).catch(() => {})
   await Promise.race([goodbye, new Promise((done) => setTimeout(done, GOODBYE_MS))])
   // On a bad connection the library first tries for half a minute to renew the sign-in it is about
   // to end. Until then whoever opens the page next would still be the keeper.
@@ -60,8 +65,9 @@ export function onKeeperLeft(callback: () => void): () => void {
 /** Every tag in the garden, or null if nobody is signed in here as the keeper. */
 export async function readTags(): Promise<KeeperTag[] | null> {
   if (!keeperLine || !(await isSignedIn(keeperLine))) return null
-  const { data: tags, error } = await keeperLine.rpc('keeper_tags')
+  const { data: tags, error, status } = await keeperLine.rpc('keeper_tags')
   if (error?.code === NOT_THE_KEEPER) return null
+  await renewIfTurnedAway(keeperLine, status)
   if (error) throw error
   return Array.isArray(tags) ? (tags as KeeperTag[]) : null
 }

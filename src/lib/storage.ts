@@ -1,10 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { isSignedIn, signInVisitor } from './account.ts'
+import { isSignedIn, NoRoomError, renewIfTurnedAway, signInVisitor } from './account.ts'
 import { currentVisitor, listVisitors, loadDevice, newKey } from './device.ts'
 import { waterPlant } from './gardenRules.ts'
 import { readTags } from './keeper.ts'
 import type { KeeperTag } from './keeper.ts'
-import { hasRoom, inTurn, onExternalChange, readSaved, trySave } from './localStore.ts'
+import { inTurn, onExternalChange, readSaved, trySave } from './localStore.ts'
 import { readRows } from './savedRows.ts'
 import type { ReadResult } from './savedRows.ts'
 import { slotKey } from './slots.ts'
@@ -219,6 +219,7 @@ export class SupabaseGardenStorage implements GardenStorage {
       client.from('weather').select('raining, last_soak_at').maybeSingle(),
       readTags(),
     ])
+    await renewIfTurnedAway(client, garden.status)
     if (garden.error) throw garden.error
     if (sky.error) throw sky.error
     return {
@@ -235,6 +236,7 @@ export class SupabaseGardenStorage implements GardenStorage {
       await signInVisitor(client)
     } catch (error) {
       if (isTooManyRequests(error)) throw new GardenError(CROWD_AT_THE_GATE)
+      if (error instanceof NoRoomError) throw new GardenError(NO_ROOM)
       throw error
     }
     const { error } = await client.rpc('plant_seed', {
@@ -308,30 +310,31 @@ export class SupabaseGardenStorage implements GardenStorage {
 
   /**
    * Plants from before there were accounts belong to a key this browser made up. The first time it
-   * comes back it swaps that key for an account. If that does not work out, the garden still opens
-   * and it is tried again a little later.
+   * comes back it swaps that key for an account. If there is no account to be had, the garden still
+   * opens and it is tried again a little later.
    */
   private async takeBackOldPlants(client: SupabaseClient): Promise<void> {
     if (this.keyHandedIn || Date.now() < this.nextTry) return
+    const keys = { p_old_keys: listVisitors(loadDevice()).map(({ ownerKey }) => ownerKey) }
+    const { data: waiting, error, status } = await client.rpc('plants_waiting', keys)
+    await renewIfTurnedAway(client, status)
+    // Without an answer the garden stays shut: nobody would know that plants are still waiting.
+    if (error) throw error
     this.nextTry = Date.now() + RETRY_MS
-    try {
-      const keys = { p_old_keys: listVisitors(loadDevice()).map(({ ownerKey }) => ownerKey) }
-      const { data: waiting, error } = await client.rpc('plants_waiting', keys)
-      if (error) throw error
-      this.plantsWaiting = waiting === true
-      if (this.plantsWaiting) {
-        // The old key opens nothing afterwards, so first make sure that the account can be saved.
-        if (!hasRoom()) return
+    this.plantsWaiting = waiting === true
+    if (this.plantsWaiting) {
+      try {
         await signInVisitor(client)
         const claimed = await client.rpc('claim_plants', keys)
         if (claimed.error) throw claimed.error
-        this.plantsWaiting = false
+      } catch {
+        // They stay where they are and keep waiting.
+        return
       }
-      this.keyHandedIn = true
-      trySave(KEY_HANDED_IN, true)
-    } catch {
-      // Their plants stay where they are and keep waiting.
+      this.plantsWaiting = false
     }
+    this.keyHandedIn = true
+    trySave(KEY_HANDED_IN, true)
   }
 }
 
@@ -339,6 +342,7 @@ const KEY_HANDED_IN = 'key-handed-in'
 const RETRY_MS = 60_000
 const NOT_FOR_ONE_VISITOR = 'In a shared garden no visitor can change everybody\'s plants.'
 const CROWD_AT_THE_GATE = 'Many new gardeners are arriving at once. Please try again in a while.'
+const NO_ROOM = 'This browser has no room left to remember which plant is yours, so none was planted.'
 
 /** What the database says no to, by the error codes in supabase/schema.sql. */
 const REFUSALS: Partial<Record<string, string>> = {

@@ -12,7 +12,9 @@ interface Line {
 /** Loads the module with a pretend line to Supabase that gives these answers. */
 async function openPage(line: Line | null) {
   vi.resetModules()
-  const signOut = vi.fn(async () => (line?.hangs ? new Promise(() => {}) : { error: null }))
+  const signOut = vi.fn(
+    (): Promise<unknown> => (line?.hangs ? new Promise(() => {}) : Promise.resolve({ error: null })),
+  )
   const signIn = vi.fn(async (_with: object) => line?.signIn ?? { error: null })
   const rpc = vi.fn(async (name: string) => (name === 'is_keeper' ? line?.isKeeper : line?.tags))
   const auth = {
@@ -73,6 +75,21 @@ describe('locking the keeper view', () => {
     await vi.advanceTimersByTimeAsync(1000)
     await done
     expect(removeItem).toHaveBeenCalledWith('keeper')
+  })
+
+  it('is over before the keeper signs in again, or it would end that sign-in too', async () => {
+    let finish = () => {}
+    const page = await openPage({ isKeeper: { data: true, error: null } })
+    page.signOut.mockReturnValueOnce(new Promise((done) => (finish = () => done({ error: null }))))
+    vi.useFakeTimers()
+    const locked = page.signOutKeeper()
+    await vi.advanceTimersByTimeAsync(1000)
+    await locked
+    const back = page.signInKeeper('me@example.test', 'secret')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(page.signIn).not.toHaveBeenCalled()
+    finish()
+    expect(await back).toBe('welcome')
   })
 
   it('is heard in the other tabs', async () => {

@@ -24,15 +24,19 @@ export function trySave(key: string, value: unknown): boolean {
   }
 }
 
-/** Whether this browser would still save something new, as long as an account with room to spare. */
-export function hasRoom(): boolean {
-  const fits = trySave('room', 'x'.repeat(4000))
+/**
+ * Whether this browser saves things, but has no room left for an account. One that saves nothing at
+ * all does not count: there the page says that it will not remember the visitor.
+ */
+export function isFull(): boolean {
   try {
     localStorage.removeItem(PREFIX + 'room')
   } catch {
-    // Then nothing was saved either.
+    return false
   }
-  return fits
+  const fits = trySave('room', 'x'.repeat(4000))
+  localStorage.removeItem(PREFIX + 'room')
+  return !fits
 }
 
 /** Calls back when another tab changes one of our keys. */

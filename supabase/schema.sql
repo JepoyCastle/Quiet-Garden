@@ -252,10 +252,11 @@ begin
   -- leave everybody scrolling. New ground depends on how many plants there are and not on where the
   -- last one is, or somebody could push the edge out by planting there again and again. The other
   -- two numbers are the places in the scene and the rest of the last row of six. Together they
-  -- allow a little more than src/lib/slots.ts ever offers.
+  -- allow a little more than src/lib/slots.ts ever offers: a visitor who takes out a plant to put
+  -- another in a place they chose before still gets that place.
   select coalesce(max(slot_index), -1), count(*) into furthest, growing
     from public.plants where zone_id = p_zone_id;
-  if p_slot_index >= greatest(18, (furthest / 6 + 1) * 6, growing * 5 / 4 + 6) then
+  if p_slot_index >= greatest(18, (furthest / 6 + 1) * 6, growing * 5 / 4 + 12) then
     raise exception 'The garden does not reach that far yet.' using errcode = 'QG004';
   end if;
 

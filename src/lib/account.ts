@@ -1,6 +1,6 @@
 import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { inTurn } from './localStore.ts'
+import { inTurn, isFull } from './localStore.ts'
 
 /**
  * Whether somebody is signed in on this line. Rejects if there is an account that cannot be reached
@@ -14,6 +14,18 @@ export async function isSignedIn(client: SupabaseClient): Promise<boolean> {
 }
 
 /**
+ * For when a line is signed in and still turned away. The clock of this device was ahead then, and
+ * has been put right since, so the sign-in looks good for longer than it is. This gets a new one
+ * for the next try.
+ */
+export async function renewIfTurnedAway(client: SupabaseClient, status: number): Promise<void> {
+  if (status === 401) await client.auth.refreshSession()
+}
+
+/** This browser has no room left to save an account. */
+export class NoRoomError extends Error {}
+
+/**
  * Gives this browser an account of its own if it has none yet. Nobody sees or types anything: it is
  * an anonymous sign-in, and it is what lets the database tell whose plant is whose. Only called
  * when someone plants or gets an old plant back, so that people who just look around need none.
@@ -24,6 +36,8 @@ export async function isSignedIn(client: SupabaseClient): Promise<boolean> {
 export function signInVisitor(client: SupabaseClient): Promise<void> {
   return inTurn(async () => {
     if (await isSignedIn(client)) return
+    // Whatever belongs to an account that is not saved belongs to nobody once the page is closed.
+    if (isFull()) throw new NoRoomError()
     const made = await client.auth.signInAnonymously()
     if (made.error) throw made.error
   }, 'account')

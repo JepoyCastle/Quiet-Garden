@@ -1,3 +1,6 @@
+/** A request that gets no answer at all would keep the page waiting without a word. */
+const PATIENCE_MS = 15_000
+
 /**
  * An anonymous account is the only thing that says which plants are the visitor's, and it cannot be
  * had back once the browser has forgotten it. The sign-in library is quick to forget: it throws an
@@ -6,7 +9,8 @@
  * "this account is gone" into "come back later", which the library waits out.
  */
 export const carefulFetch: typeof fetch = async (input, init) => {
-  const answer = await fetch(input, init)
+  const signal = init?.signal ?? AbortSignal.timeout(PATIENCE_MS)
+  const answer = await fetch(input, { ...init, signal })
   const address = input instanceof Request ? input.url : String(input)
   if (!/\/auth\/v1\/(token|signup)\b/.test(address)) return answer
   if (answer.ok) return byThisClock(answer)

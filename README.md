@@ -216,8 +216,17 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-publishable-or-anon-key
 ```
 
-Restart `npm run dev` after saving. Vite only reads these at startup. Then plant a seed and remove it
-again: if both work, so does everything above.
+Restart `npm run dev` after saving. Vite only reads these at startup.
+
+To see that everything works, open the garden in a private window, plant a seed and remove it again.
+Then sign in as the keeper from the menu.
+
+### If the garden is already live
+
+Switch on anonymous sign-ins and create the keeper's user first. Visitors do not notice either. Then
+do the rest right after each other: run the schema, add yourself to `keepers`, and push to `main`.
+Once the schema has run, the old page cannot open the garden any more, so it stays closed until the
+new page is out. Nothing is lost in between. Whoever still has the old page open has to reload it.
 
 ### What keeps the notes private
 
@@ -241,7 +250,8 @@ again: if both work, so does everything above.
   Here they own the plants: the plants would stay, but nobody could water them except the keeper.
   For the same reason, leave the time limits under **Authentication → Sessions** off.
 - **An account lives in one browser**, just as the garden's memory of a visitor always has. Clearing
-  the browser's data means losing touch with the plants. The keeper can still water them.
+  the browser's data means losing touch with the plants. The keeper can still water them. In a
+  browser that has no room left to save an account, the garden does not plant anything and says why.
 - **Plants from before there were accounts** still have the key their browser once made up. The first
   browser that comes back with that key gets them, and the key is worth nothing from then on. Before
   this change those keys, and the notes, could be read by anyone who knew where to look.

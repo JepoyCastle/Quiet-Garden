@@ -76,7 +76,7 @@ export function waterPlant(plant: Plant, now: number, by: Waterer): Plant {
 }
 
 /** "Maya's fern", "The Parkers' fern". Without a name, "A fern" or "An orchid". */
-export function describePlant(plant: Plant, showOwner = true): string {
+export function describePlant(plant: Plant, showOwner = plant.ownerName !== ''): string {
   const label = PLANT_CATALOG[plant.type].label.toLowerCase()
   if (!showOwner) return `${/^[aeiou]/i.test(label) ? 'An' : 'A'} ${label}`
   const owner = plant.ownerName
