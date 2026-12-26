@@ -21,6 +21,11 @@
   --font-hand: 'Kalam', 'Segoe Print', cursive;
 }
 
+/* It has a night of its own, so a phone in dark mode need not darken it. The same is in index.html. */
+:root {
+  color-scheme: only light;
+}
+
 /* Room kept free at the foot of the window for the zone switcher. */
 :root {
   --bar-space: calc(76px + env(safe-area-inset-bottom));

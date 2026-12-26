@@ -130,13 +130,19 @@ Supabase, also add it to the check in `supabase/schema.sql` and run that file ag
 
 ## Older phones
 
-Many phones no longer get new browsers: iPhones up to the 7 stay on iOS 15, Android 6 stays on Chrome
-106. The garden works in Safari 15.4, Chrome 99 and Firefox 97 and anything newer. The list is
-`build.target` in `vite.config.ts`. An older browser gets a sentence that says so, see `index.html`.
+Many phones no longer get new browsers: the iPhone 6s, the 7 and the first SE stay on iOS 15, Android
+6 stays on Chrome 106. The garden works in Safari 15.4, Chrome 99 and Firefox 97 and anything newer.
+The list is `build.target` in `vite.config.ts`. An older browser, such as the one on an iPhone 6, gets
+a sentence that says so. The same sentence, less sure of itself, comes up when the page is stuck for
+ten seconds. Both are in `index.html`.
 
 A browser drops every line of a style sheet it cannot read, without a word. That once left the whole
 garden empty on such phones, with only the buttons on it. So nothing that gives something its size or
 its place may need a newer browser. `src/lib/everyDevice.test.ts` stops the ones that did.
+
+Some Android browsers darken every website when the phone is in dark mode. They turn light colours
+black, so nothing light and solid may lie over the garden. The page asks them not to (`color-scheme:
+only light`), but not all of them listen.
 
 ## Where things are
 

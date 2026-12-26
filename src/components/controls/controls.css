@@ -194,6 +194,19 @@
   outline-offset: 2px;
 }
 
+/* Chrome before 105 and Firefox before 121: the hidden radio itself becomes a line under the word. */
+@supports not selector(:has(:checked)) {
+  .marker-option > :checked {
+    inset: auto auto 4px 11px;
+    width: calc(100% - 26px);
+    height: 3px;
+    margin: 0;
+    clip-path: none;
+    background: var(--color-moss);
+    appearance: none;
+  }
+}
+
 /* A dab of the sky at that hour. */
 .light-dot {
   flex: none;

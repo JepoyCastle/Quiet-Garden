@@ -24,6 +24,8 @@
   height: 100%;
   overflow: hidden;
   outline: none;
+  /* It is a painting. The colours of a contrast theme would paint it over. */
+  forced-color-adjust: none;
   transition: background-color 0.6s ease;
 }
 
@@ -273,7 +275,7 @@
 @property --tint {
   syntax: '<color>';
   inherits: true;
-  initial-value: #fff;
+  initial-value: transparent;
 }
 @property --haze {
   syntax: '<color>';
@@ -311,29 +313,34 @@
   transition: opacity 2s ease;
 }
 
+/*
+ * The tint is multiplied with everything under it. Each one is as see-through as it can be for the
+ * same effect, because some phones turn the light colours of a website black. That used to turn the
+ * whole garden black, with only the buttons left.
+ */
 .ambience[data-time='morning'] {
-  --tint: #fffefa;
+  --tint: rgb(255 204 0 / 0.02);
   --haze: rgb(232 238 224 / 0.42);
   --sun: rgb(255 244 205 / 0.28);
   --sun-x: 8%;
 }
 
 .ambience[data-time='afternoon'] {
-  --tint: #fff8e8;
+  --tint: rgb(255 177 0 / 0.09);
   --haze: rgb(250 246 224 / 0.12);
   --sun: rgb(255 246 208 / 0.24);
   --sun-x: 55%;
 }
 
 .ambience[data-time='golden'] {
-  --tint: #f3cba0;
+  --tint: rgb(223 115 0 / 0.373);
   --haze: rgb(246 196 140 / 0.42);
   --sun: rgb(255 186 104 / 0.5);
   --sun-x: 96%;
 }
 
 .ambience[data-time='night'] {
-  --tint: #8795c2;
+  --tint: rgb(0 30 125 / 0.47);
   --haze: rgb(44 56 98 / 0.5);
   --sun: rgb(206 220 255 / 0.24);
   --sun-x: 78%;

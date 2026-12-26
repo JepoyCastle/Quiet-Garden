@@ -6,6 +6,8 @@
 .plant-node {
   position: absolute;
   inset: var(--clear) calc(var(--part) * 9) calc(var(--part) * -8);
+  /* What is left between the two sides. Firefox before 126 does not work that out for a button. */
+  width: calc(var(--part) * 82);
   pointer-events: auto;
   outline: none;
   touch-action: manipulation;

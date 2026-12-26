@@ -33,3 +33,13 @@ describe('a phone that no longer gets a new browser', () => {
     expect(using, instead).toEqual([])
   })
 })
+
+describe('a phone that turns the light colours of a website black', () => {
+  it('still shows the garden through the light of every hour', () => {
+    const [, sheet = ''] = files.find(([file]) => file.endsWith('/GardenPlot.css')) ?? []
+    const tints = [...plainPart(sheet).matchAll(/--tint: ([^;]+);/g)].map(([, tint = '']) => tint)
+    const opacity = tints.map((tint) => Number(/^rgb\([\d ]+ \/ ([\d.]+)\)$/.exec(tint)?.[1] ?? 1))
+    expect(tints).toHaveLength(4)
+    expect(Math.max(...opacity)).toBeLessThan(0.5)
+  })
+})
