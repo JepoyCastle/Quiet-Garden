@@ -122,7 +122,7 @@ export default function App() {
   // Nothing to click until the garden has loaded, so nobody can claim a spot that is taken.
   if (!garden.ready) {
     return (
-      <main className="h-dvh bg-meadow">
+      <main className="whole-window bg-meadow">
         <NoticeToast notice={garden.notice} />
       </main>
     )
@@ -131,7 +131,7 @@ export default function App() {
   const named = garden.me.name.trim().length > 0
 
   return (
-    <main className="relative h-dvh overflow-hidden" data-time={timeOfDay}>
+    <main className="whole-window relative overflow-hidden" data-time={timeOfDay}>
       {/* All the controls come before the garden, so the keyboard need not pass every plant. */}
       <h1 className="garden-title">
         The Quiet <br className="md:hidden" />

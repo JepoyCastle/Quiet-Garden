@@ -9,7 +9,7 @@ const PATIENCE_MS = 15_000
  * "this account is gone" into "come back later", which the library waits out.
  */
 export const carefulFetch: typeof fetch = async (input, init) => {
-  const signal = init?.signal ?? AbortSignal.timeout(PATIENCE_MS)
+  const signal = init?.signal ?? abortedAfter(PATIENCE_MS)
   // The library asks again after most failures, but not after an "abort". Without this a silent
   // server would be asked four times, and the page would stay empty for over a minute.
   const answer = await fetch(input, { ...init, signal }).catch((error: unknown) => {
@@ -20,6 +20,16 @@ export const carefulFetch: typeof fetch = async (input, init) => {
   if (answer.ok) return byThisClock(answer)
   if (!address.includes('grant_type=refresh_token') || (await isGone(answer))) return answer
   return new Response(null, { status: 503 })
+}
+
+/**
+ * The same as `AbortSignal.timeout`, which iPhones that stay on iOS 15 do not have. There every
+ * request would fail before it was made, and the garden would never open.
+ */
+function abortedAfter(ms: number): AbortSignal {
+  const patience = new AbortController()
+  setTimeout(() => patience.abort(), ms)
+  return patience.signal
 }
 
 /** What the server calls it when an account, or the token to renew it with, is no longer there. */

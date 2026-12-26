@@ -6,11 +6,6 @@
   inherits: true;
   initial-value: 1px;
 }
-@property --bar-px {
-  syntax: '<length>';
-  inherits: true;
-  initial-value: 0px;
-}
 
 /* How much of the window is left over on either side of the scene. */
 @property --spare {
@@ -20,7 +15,9 @@
 }
 
 .garden-view {
-  container-type: size;
+  /* How big it is. Measured as soon as it is there, see usePlotLayout. */
+  --view-w: 100vw;
+  --view-h: 100vh;
   position: relative;
   isolation: isolate;
   z-index: 0;
@@ -45,23 +42,22 @@
  * scroll everywhere.
  */
 .garden-land {
-  --bar-px: var(--bar-space);
-  --room: calc(100cqh - var(--bar-space));
-  --full-width: calc(100cqw / var(--scene-w));
+  --room: calc(var(--view-h) - var(--bar-space));
+  --full-width: calc(var(--view-w) / var(--scene-w));
   --u: min(var(--full-width), max(calc(var(--room) / var(--scene-h)), 0.46px));
-  --spare: calc((100cqw - var(--u) * var(--scene-w)) / 2);
+  --spare: calc((var(--view-w) - var(--u) * var(--scene-w)) / 2);
   /* Spare height goes mostly above the garden, where the title is. */
   --top: max(0px, calc((var(--room) - var(--u) * var(--scene-h)) * 0.62));
   position: relative;
   overflow: hidden;
-  height: max(100cqh, calc(var(--top) + var(--u) * (var(--land-h) + var(--foot)) + var(--bar-space) + 12px));
+  height: max(var(--view-h), calc(var(--top) + var(--u) * (var(--land-h) + var(--foot)) + var(--bar-space) + 12px));
   animation: zone-arrive 0.6s ease-out;
   transition: height 0.3s ease;
 }
 
 /* Room to scroll whatever a sheet covers into view. */
 .garden-land[data-covered] {
-  height: calc(max(100cqh, calc(var(--top) + var(--u) * (var(--land-h) + var(--foot)) + 12px)) + var(--covered));
+  height: calc(max(var(--view-h), calc(var(--top) + var(--u) * (var(--land-h) + var(--foot)) + 12px)) + var(--covered));
   transition: none;
 }
 
@@ -101,6 +97,8 @@
 
 /* Puts the foot of the pot, (100, 232) of 200 x 240, on the spot. */
 .garden-plant {
+  /* One hundredth of the width of the plant's sheet. */
+  --part: calc(var(--u) * var(--plant-w) / 100);
   container-type: inline-size;
   aspect-ratio: 200 / 240;
   /* Only the plant itself is touched, not the empty air around it. */

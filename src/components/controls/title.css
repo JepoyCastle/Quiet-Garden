@@ -39,6 +39,16 @@
   transition: opacity 400ms ease;
 }
 
+@supports not (color: color-mix(in srgb, red, red)) {
+  .garden-title {
+    text-shadow: 0 0 14px var(--haze-now);
+  }
+
+  .garden-title::before {
+    background: linear-gradient(var(--haze-now) 42%, transparent);
+  }
+}
+
 @media (max-width: 559px), (max-width: 767px) and (orientation: portrait) {
   :has(> .garden-view[data-panel]) > .garden-title::before {
     opacity: 1;

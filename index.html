@@ -7,9 +7,35 @@
     <meta name="theme-color" content="#a9bfa0" />
     <meta name="description" content="A small shared garden for friends and family. Plant a seed, water it, leave a note." />
     <title>The Quiet Garden</title>
+    <style>
+      /* Stays unseen while the garden opens. The garden takes its place as soon as it is there. */
+      #too-old {
+        max-width: 21rem;
+        margin: 32vh auto 0;
+        padding: 0 1.25rem;
+        color: #24382b;
+        font: 1.125rem/1.5 Georgia, serif;
+        text-align: center;
+        opacity: 0;
+        animation: too-old 0.6s 10s forwards;
+      }
+      .too-old #too-old {
+        animation-delay: 0s;
+      }
+      @keyframes too-old {
+        to {
+          opacity: 1;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <p id="too-old">
+        The garden is not opening. If it stays like this, this browser is too old to draw it. Update
+        the browser, or come by with another phone or computer.
+      </p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

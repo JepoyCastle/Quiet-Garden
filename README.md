@@ -128,6 +128,16 @@ drawing to `components/plants/` with its heights in `stature.ts`, and a containe
 `components/plants/containers/index.ts`. The type checker points out whatever is missing. With
 Supabase, also add it to the check in `supabase/schema.sql` and run that file again.
 
+## Older phones
+
+Many phones no longer get new browsers: iPhones up to the 7 stay on iOS 15, Android 6 stays on Chrome
+106. The garden works in Safari 15.4, Chrome 99 and Firefox 97 and anything newer. The list is
+`build.target` in `vite.config.ts`. An older browser gets a sentence that says so, see `index.html`.
+
+A browser drops every line of a style sheet it cannot read, without a word. That once left the whole
+garden empty on such phones, with only the buttons on it. So nothing that gives something its size or
+its place may need a newer browser. `src/lib/everyDevice.test.ts` stops the ones that did.
+
 ## Where things are
 
 ```

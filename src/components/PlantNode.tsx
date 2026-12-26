@@ -60,8 +60,9 @@ function describe(
 
 /** The empty air above the plant, which should not catch a tap meant for the soil behind it. */
 function clearAbove({ type, zoneId }: Plant, { stage }: PlantView): string {
-  // The sheet is 200 units wide, so 2 units are 1cqw. Something to tap on always remains.
-  return `${Math.max(0, Math.min(62, topOf(type, stage, zoneId) / 2 - 4))}cqw`
+  // The sheet is 200 units wide, so 2 units are one --part. Something to tap on always remains.
+  const parts = Math.max(0, Math.min(62, topOf(type, stage, zoneId) / 2 - 4))
+  return `calc(var(--part) * ${parts})`
 }
 
 /**

@@ -24,6 +24,13 @@
   );
 }
 
+@supports not (color: color-mix(in srgb, red, red)) {
+  .zones::before {
+    background: linear-gradient(transparent, var(--haze-now) 70%);
+    opacity: 0.84;
+  }
+}
+
 /* Plants reached with the keyboard stop clear of the title and the signs. */
 .garden-scroll {
   scroll-padding-block: 84px calc(var(--bar-space) + 26px);
@@ -89,7 +96,7 @@
   position: absolute;
   top: 4px;
   left: calc(50% + var(--count-shift, 17px));
-  translate: -50%;
+  transform: translateX(-50%);
   min-width: 17px;
   padding: 1px 4px;
   border-radius: 8px 7px 9px 6px;

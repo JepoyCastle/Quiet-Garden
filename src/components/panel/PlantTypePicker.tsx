@@ -96,7 +96,7 @@ interface SeedOptionProps {
 
 function SeedOption({ type, radioName, checked, onChoose }: SeedOptionProps) {
   return (
-    <label className="seed-option">
+    <label className="seed-option" data-chosen={checked || undefined}>
       <input
         type="radio"
         className="seed-option__radio"

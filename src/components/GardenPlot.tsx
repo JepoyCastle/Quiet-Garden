@@ -49,14 +49,26 @@ function layoutFor(width: number, height: number): PlotLayout {
   return width >= height ? 'wide' : 'tall'
 }
 
+/**
+ * Measures the window for the style sheet, which works out the size of everything from it. Container
+ * units would do that without a script, but in browsers that do not know them the whole garden is
+ * 0 pixels tall: iPhones that stay on iOS 15, and older Androids.
+ */
 function usePlotLayout(container: RefObject<HTMLElement | null>): PlotLayout {
   const [layout, setLayout] = useState(() => layoutFor(window.innerWidth, window.innerHeight))
   useLayoutEffect(() => {
-    if (!container.current) return
+    const view = container.current
+    if (!view) return
+    const fit = ({ width, height }: DOMRectReadOnly) => {
+      view.style.setProperty('--view-w', `${width}px`)
+      view.style.setProperty('--view-h', `${height}px`)
+      setLayout(layoutFor(width, height))
+    }
+    fit(view.getBoundingClientRect())
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setLayout(layoutFor(entry.contentRect.width, entry.contentRect.height))
+      if (entry) fit(entry.contentRect)
     })
-    observer.observe(container.current)
+    observer.observe(view)
     return () => observer.disconnect()
   }, [container])
   return layout
@@ -231,6 +243,7 @@ function placeAt(plot: ZoneLayout, slotIndex: number, planted: boolean) {
     left: units(x),
     top: units(y),
     width: units(planted ? width : width * EMPTY_SPOT_SHARE),
+    '--plant-w': Math.round(width * 10) / 10,
     // Nearer plants stand in front of farther ones, whatever order the keyboard visits them in.
     zIndex: Math.round(y),
     '--to-left': Math.round(x),

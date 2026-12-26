@@ -111,8 +111,6 @@ describe('an account that has to be renewed', () => {
   })
 
   it('does not wait for ever for an answer', async () => {
-    const patience = new AbortController()
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(patience.signal)
     const page = await openPage(new Map(), () => new Promise(() => {}))
     page.requests.mockImplementation((_to, init) => {
       return new Promise((_, reject) => {
@@ -120,10 +118,8 @@ describe('an account that has to be renewed', () => {
       })
     })
     const asked = page.supabase.from('weather').select().then(({ error }) => error)
-    await vi.advanceTimersByTimeAsync(10)
-    patience.abort()
     // Nor does it ask a silent server again and again.
-    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.advanceTimersByTimeAsync(75_000)
     expect(page.requests).toHaveBeenCalledTimes(1)
     expect(await asked).toBeTruthy()
   })

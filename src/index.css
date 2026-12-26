@@ -27,6 +27,28 @@
 }
 
 /*
+ * The height of the window as it is now, without the address bar. Only write dvh here: a browser
+ * that does not know it drops the whole line, and what has no height cannot be seen.
+ */
+:root {
+  --window-h: 100vh;
+}
+
+.whole-window {
+  height: 100%;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --window-h: 100dvh;
+  }
+
+  .whole-window {
+    height: 100dvh;
+  }
+}
+
+/*
  * The haze that gathers behind the title and the signs takes on the light of the hour. Registered
  * as a colour, so that it melts from one into the next like the light itself.
  */

@@ -14,7 +14,7 @@
   height: calc(var(--u) * 80);
   overflow: visible;
   opacity: 0.74;
-  translate: -50% -50%;
+  transform: translate(-50%, -50%);
 }
 
 .koi-rear {

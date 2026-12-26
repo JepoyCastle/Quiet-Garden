@@ -12,7 +12,7 @@
   max-width: none;
   aspect-ratio: 100 / 80;
   overflow: visible;
-  translate: -50% -50%;
+  transform: translate(-50%, -50%);
 }
 
 .butterfly-ink {

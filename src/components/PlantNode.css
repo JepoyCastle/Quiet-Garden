@@ -1,11 +1,11 @@
 /*
  * The button is only as tall as the plant has grown, so the soil behind a sprout can still be
  * tapped. The drawing keeps its full 200 x 240 sheet, whatever the size of the button around it.
- * cqw is one hundredth of the sheet's width, which is the width of the list item.
+ * --part is one hundredth of the sheet's width, which is the width of the list item.
  */
 .plant-node {
   position: absolute;
-  inset: var(--clear) 9cqw -8cqw;
+  inset: var(--clear) calc(var(--part) * 9) calc(var(--part) * -8);
   pointer-events: auto;
   outline: none;
   touch-action: manipulation;
@@ -13,10 +13,10 @@
 
 .plant-node-sheet {
   position: absolute;
-  left: -9cqw;
+  left: calc(var(--part) * -9);
   top: calc(var(--clear) * -1);
-  width: 100cqw;
-  height: 120cqw;
+  width: calc(var(--part) * 100);
+  height: calc(var(--part) * 120);
   pointer-events: none;
 }
 
@@ -62,7 +62,7 @@
   left: 50%;
   top: 92.5%;
   /* Wide enough for most names, on small plants too. */
-  max-width: max(125cqw, min(96px, 150cqw));
+  max-width: max(calc(var(--part) * 125), min(96px, calc(var(--part) * 150)));
   /* In the middle of the pot, unless it would stick out of the window there. */
   --shift: clamp(
     calc(var(--overhang) - var(--spare) - var(--u) * var(--to-left)),
@@ -117,55 +117,55 @@
   fill: #f6e2b6;
 }
 
+/*
+ * Small plants on phones: spend the width on the name rather than on the wood around it. This is
+ * the plain case, because old phones cannot ask how wide the plant is.
+ */
 .plant-tag-name {
-  gap: 0.3em;
-  padding: 0.3em 0.75em 0.18em;
-  font-size: clamp(12px, 9.5cqw, 18px);
+  gap: 0.2em;
+  padding: 0.3em 0.4em 0.18em 0.5em;
+  font-size: clamp(11.5px, calc(var(--part) * 9.5), 18px);
   line-height: 1.25;
 }
 
 .plant-tag-name[data-long] {
-  font-size: clamp(11px, 7.6cqw, 15px);
+  font-size: clamp(11px, calc(var(--part) * 7.6), 15px);
 }
 
-/* Small plants on phones: spend the width on the name rather than on the wood around it. */
-@container (max-width: 104px) {
-  .plant-tag-name {
-    gap: 0.2em;
-    padding-inline: 0.5em 0.4em;
-    font-size: 11.5px;
-  }
-
-  .plant-tag-name[data-long] {
-    font-size: 11px;
-  }
-}
-
-/* Room for the ribbon. On small plants it is a little smaller and hangs further out instead. */
+/* Room for the ribbon, which is a little smaller here and hangs further out. */
 .plant-tag-name[data-tied] {
-  padding-left: 1.35em;
+  padding-left: 0.8em;
 }
 
 .plant-tag-ribbon {
   position: absolute;
-  top: -0.7em;
-  left: -0.75em;
-  width: 1.8em;
-  height: 1.7em;
+  top: -0.85em;
+  left: -0.9em;
+  width: 1.5em;
+  height: 1.42em;
   overflow: visible;
-  font-size: clamp(12px, 9.5cqw, 18px);
+  font-size: clamp(12px, calc(var(--part) * 9.5), 18px);
 }
 
-@container (max-width: 104px) {
+@container (min-width: 104.01px) {
+  .plant-tag-name {
+    gap: 0.3em;
+    padding-inline: 0.75em;
+  }
+
+  .plant-tag-name:not([data-long]) {
+    font-size: clamp(12px, calc(var(--part) * 9.5), 18px);
+  }
+
   .plant-tag-name[data-tied] {
-    padding-left: 0.8em;
+    padding-left: 1.35em;
   }
 
   .plant-tag-ribbon {
-    top: -0.85em;
-    left: -0.9em;
-    width: 1.5em;
-    height: 1.42em;
+    top: -0.7em;
+    left: -0.75em;
+    width: 1.8em;
+    height: 1.7em;
   }
 }
 
